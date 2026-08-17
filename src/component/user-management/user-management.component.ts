@@ -22,11 +22,15 @@ export class UserManagementComponent implements OnInit {
   searchError: string | null = null;
 
   // --- Pagination State Architecture ---
-
-  // --- Pagination State Architecture ---
   currentCursor: string | null = null;
   nextCursor: string | null = null;
   cursorHistory: string[] = [];
+
+  // Frontend-only serial number state.
+  // pageSize is detected from the first API response, so the backend
+  // does not need to send a serial number or page number.
+  currentPage: number = 0;
+  pageSize: number = 0;
 
   // --- Privacy State ---
   visiblePhones: Set<string> = new Set<string>();
@@ -47,6 +51,8 @@ export class UserManagementComponent implements OnInit {
     this.cursorHistory = [];
     this.currentCursor = null;
     this.nextCursor = null;
+    this.currentPage = 0;
+    this.pageSize = 0;
     this.loadUsers();
   }
 
@@ -57,6 +63,13 @@ export class UserManagementComponent implements OnInit {
     this.communicationService.getAllUsers(cursor || undefined).subscribe({
       next: (response) => {
         this.userData = response?.items || [];
+
+        // Detect the API page size from the first page. This keeps the
+        // Sr. No. column independent of backend serial-number logic.
+        if (this.currentPage === 0 && this.userData.length > 0) {
+          this.pageSize = this.userData.length;
+        }
+
         this.nextCursor = response?.lastEvaluatedKey || null;
         this.currentCursor = cursor || null;
         this.isLoading = false;
@@ -134,16 +147,22 @@ export class UserManagementComponent implements OnInit {
 
   // --- Pagination Triggers ---
   loadNextPage(): void {
-    if (this.nextCursor) {
+    if (this.nextCursor && !this.isLoading) {
       this.cursorHistory.push(this.currentCursor || '');
+      this.currentPage++;
       this.loadUsers(this.nextCursor);
     }
   }
 
   loadPreviousPage(): void {
-    if (this.cursorHistory.length > 0) {
+    if (this.cursorHistory.length > 0 && !this.isLoading) {
       // Safely pop handling TS strict null checks
       const prevCursor = this.cursorHistory.pop() ?? '';
+
+      if (this.currentPage > 0) {
+        this.currentPage--;
+      }
+
       this.loadUsers(prevCursor === '' ? null : prevCursor);
     }
   }
