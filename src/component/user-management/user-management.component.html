@@ -29,29 +29,66 @@
   </div>
 
   <!-- Single User Profile Result -->
-  <div class="table-card" *ngIf="searchedUser">
+  <div class="table-card user-detail-card" *ngIf="searchedUser">
     <div class="user-profile-detail">
-      <div class="profile-avatar-large"
-        [class]="!searchedUser.profilePictureUrl || searchedUser.profilePictureUrl === 'null' ? 'has-placeholder' : ''">
-        <img *ngIf="searchedUser.profilePictureUrl && searchedUser.profilePictureUrl !== 'null'"
-          [src]="searchedUser.profilePictureUrl" (error)="onImageError(searchedUser)" alt="Profile" />
-        <span *ngIf="!searchedUser.profilePictureUrl || searchedUser.profilePictureUrl === 'null'">{{
-          getInitials(searchedUser.name, searchedUser.email) }}</span>
+      <div class="profile-hero">
+        <div class="profile-avatar-large"
+          [class.has-placeholder]="!searchedUser.profilePictureUrl || searchedUser.profilePictureUrl === 'null'">
+          <img *ngIf="searchedUser.profilePictureUrl && searchedUser.profilePictureUrl !== 'null'"
+            [src]="searchedUser.profilePictureUrl" (error)="onImageError(searchedUser)" alt="Profile" />
+          <span *ngIf="!searchedUser.profilePictureUrl || searchedUser.profilePictureUrl === 'null'">{{
+            getInitials(searchedUser.name, searchedUser.email) }}</span>
+        </div>
+
+        <div class="profile-identity">
+          <span class="profile-eyebrow"><i class="ph ph-user-circle"></i> User profile</span>
+          <h3>{{ searchedUser.name || 'Unknown' }}</h3>
+          <p>{{ searchedUser.email }}</p>
+        </div>
       </div>
 
       <div class="profile-info-grid">
-        <div class="info-item"><label>Name</label><strong>{{ searchedUser.name || 'Unknown' }}</strong></div>
-        <div class="info-item"><label>Email Address</label><span>{{ searchedUser.email }}</span></div>
+        <div class="info-item">
+          <div class="info-icon"><i class="ph ph-identification-card"></i></div>
+          <div class="info-content">
+            <label>Name</label>
+            <strong>{{ searchedUser.name || 'Unknown' }}</strong>
+          </div>
+        </div>
+
+        <div class="info-item">
+          <div class="info-icon"><i class="ph ph-envelope-simple"></i></div>
+          <div class="info-content">
+            <label>Email Address</label>
+            <span class="breakable-text">{{ searchedUser.email }}</span>
+          </div>
+        </div>
+
+        <div class="info-item">
+          <div class="info-icon"><i class="ph ph-phone"></i></div>
+          <div class="info-content">
+            <label>Phone Number</label>
+            <span *ngIf="searchedUser.phoneNumber">{{ searchedUser.phoneNumber }}</span>
+            <span class="muted-text" *ngIf="!searchedUser.phoneNumber">Not provided</span>
+          </div>
+        </div>
+
+        <div class="info-item">
+          <div class="info-icon"><i class="ph ph-calendar-check"></i></div>
+          <div class="info-content">
+            <label>Joined</label>
+            <span *ngIf="searchedUser.accountCreatedDate" class="joined-detail">
+              {{ searchedUser.accountCreatedDate * 1000 | date: 'dd MMM yyyy, hh:mm a':'+0530' }}
+              <small>IST</small>
+            </span>
+            <span class="muted-text" *ngIf="!searchedUser.accountCreatedDate">Not available</span>
+          </div>
+        </div>
       </div>
 
-      <div class="profile-info-grid" *ngIf="searchedUser.phoneNumber || searchedUser.accountCreatedDate">
-        <div class="info-item" *ngIf="searchedUser.phoneNumber"><label>Phone Number</label><span>{{
-            searchedUser.phoneNumber }}</span></div>
-        <div class="info-item" *ngIf="searchedUser.accountCreatedDate"><label>Joined Date</label><span>{{
-            (searchedUser.accountCreatedDate * 1000) | date: 'mediumDate' }}</span></div>
+      <div class="profile-actions">
+        <button class="btn-back" (click)="resetSearch()"><i class="ph ph-arrow-left"></i> Back to User List</button>
       </div>
-
-      <button class="btn-back" (click)="resetSearch()"><i class="ph ph-arrow-left"></i> Back to User List</button>
     </div>
   </div>
 
@@ -95,8 +132,13 @@
                     class="ph" [ngClass]="isPhoneVisible(user.email) ? 'ph-eye-slash' : 'ph-eye'"></i></button>
               </div><span class="muted-text" *ngIf="!user.phoneNumber">N/A</span>
             </td>
-            <td><span class="date-badge" *ngIf="user.accountCreatedDate">{{ user.accountCreatedDate * 1000 | date:
-                'mediumDate' }}</span><span class="muted-text" *ngIf="!user.accountCreatedDate">N/A</span></td>
+            <td>
+              <div class="joined-cell" *ngIf="user.accountCreatedDate">
+                <span class="joined-date">{{ user.accountCreatedDate * 1000 | date: 'dd MMM yyyy':'+0530' }}</span>
+                <span class="joined-time">{{ user.accountCreatedDate * 1000 | date: 'hh:mm a':'+0530' }} IST</span>
+              </div>
+              <span class="muted-text" *ngIf="!user.accountCreatedDate">N/A</span>
+            </td>
           </tr>
         </tbody>
       </table>

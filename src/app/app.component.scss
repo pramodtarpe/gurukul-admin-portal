@@ -2,6 +2,9 @@
   --header-height: 68px;
   --sidebar-rail-width: 76px;
   --sidebar-panel-width: 264px;
+  --management-content-max-width: 1600px;
+  --management-page-gutter: clamp(1rem, 2.5vw, 2.5rem);
+  --management-section-gap: clamp(1.25rem, 2vw, 2rem);
 
   display: block;
   min-height: 100dvh;
@@ -43,9 +46,16 @@
   grid-column: 2;
   width: 100%;
   min-width: 0;
-  padding: clamp(1.25rem, 2.25vw, 2.25rem);
-  padding-bottom: calc(clamp(1.25rem, 2.25vw, 2.25rem) + 48px);
+  box-sizing: border-box;
+  padding: var(--management-page-gutter);
+  padding-bottom: calc(var(--management-page-gutter) + 48px);
   overflow-x: clip;
+}
+
+.management-container > :not(router-outlet) {
+  display: block;
+  width: 100%;
+  min-width: 0;
 }
 
 /* --- Auth Screen Canvas --- */
@@ -62,10 +72,5 @@
   :host {
     --header-height: 60px;
     --sidebar-rail-width: 68px;
-  }
-
-  .management-container {
-    padding: 1rem;
-    padding-bottom: calc(1rem + 48px);
   }
 }

@@ -85,13 +85,20 @@ $error-soft: #fef2f2;
   max-width: min(54vw, 680px);
   margin: 0;
   overflow: hidden;
-  color: $text-main;
-  font-size: 0.975rem;
-  font-weight: 700;
-  line-height: 1.35;
-  letter-spacing: -0.015em;
+  color: #000000;
+  font-size: clamp(1rem, 1.2vw, 1.125rem);
+  font-weight: 800;
+  line-height: 1.3;
+  letter-spacing: 0;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/* Override the global Marathi body-text rule for this brand heading. */
+.app-name[lang='mr'] {
+  font-weight: 800 !important;
+  line-height: 1.3 !important;
+  letter-spacing: 0 !important;
 }
 
 .user-profile-container {

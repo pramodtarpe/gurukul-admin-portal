@@ -7,48 +7,59 @@ $primary-color: #4f46e5;
 $primary-hover: #4338ca;
 $text-main: #0f172a;
 $text-muted: #64748b;
-$border-color: #d1d5db;
+$border-color: #e2e8f0;
 $bg-card: #ffffff;
 
 .exam-management-container {
-  max-width: 1080px;
-  margin: 2rem auto;
-  padding: 0 1.5rem;
+  width: 100%;
+  max-width: var(--management-content-max-width, 1600px);
+  min-width: 0;
+  margin: 0 auto;
+  padding: 0;
 }
 
 // Header Section
 .exam-management-header {
-  background-color: $bg-card;
-  padding: 1.75rem 2rem;
-  border: 1px solid $border-color;
-  border-radius: 14px;
   display: flex;
   justify-content: space-between;
-  align-items: center;
+  align-items: flex-start;
   flex-wrap: wrap;
-  gap: 1.5rem;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
+  gap: 1rem 1.5rem;
+  margin: 0 0 var(--management-section-gap, 1.5rem);
 
   .header-title-block {
+    flex: 1 1 18rem;
+    min-width: 0;
+
     h2 {
       margin: 0 0 0.35rem 0;
-      font-size: 1.6rem;
-      color: $text-main;
-      line-height: 1.3;
+      color: #0f172a;
+      font-size: clamp(1.5rem, 1.6vw, 1.875rem);
+      font-weight: 700;
+      line-height: 1.2;
+      letter-spacing: -0.025em;
     }
 
     p {
       margin: 0;
       color: $text-muted;
-      font-size: 0.925rem;
+      font-size: 0.9375rem;
+      line-height: 1.5;
     }
   }
 
   .header-actions-block {
     display: flex;
     align-items: center;
-    gap: 1.5rem;
+    justify-content: flex-end;
+    gap: 0.75rem 1rem;
     flex-wrap: wrap;
+
+    > div {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.75rem;
+    }
   }
 }
 
@@ -116,13 +127,20 @@ $bg-card: #ffffff;
 
 // Exam List Section
 .exam-list-container {
-  margin-top: 2rem;
+  min-width: 0;
+  margin: 0;
+  padding: clamp(1rem, 1.5vw, 1.5rem);
+  background: $bg-card;
+  border: 1px solid $border-color;
+  border-radius: 14px;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
 
   h3 {
-    font-size: 1.15rem;
-    margin-bottom: 1rem;
+    margin: 0 0 1rem;
+    font-size: 1.0625rem;
     color: $text-main;
     font-weight: 600;
+    line-height: 1.4;
   }
 
   .exam-list-wrapper {
@@ -136,7 +154,7 @@ $bg-card: #ffffff;
 .exam-list-item {
   background: $bg-card;
   border: 1px solid $border-color;
-  border-radius: 12px;
+  border-radius: 10px;
   padding: 1.25rem 1.5rem;
   display: flex;
   justify-content: space-between;
@@ -145,8 +163,7 @@ $bg-card: #ffffff;
   transition: all 0.2s ease;
 
   &:hover {
-    transform: translateY(-2px);
-    box-shadow: 0 8px 24px rgba(15, 23, 42, 0.06), 0 2px 8px rgba(15, 23, 42, 0.04);
+    box-shadow: 0 2px 8px rgba(15, 23, 42, 0.06);
     border-color: #94a3b8;
 
     .exam-controls {
@@ -415,5 +432,58 @@ $bg-card: #ffffff;
   &:hover {
     background-color: #fef3c7;
     box-shadow: 0 4px 12px rgba(245, 158, 11, 0.15);
+  }
+}
+
+@media (max-width: 768px) {
+  .exam-management-header {
+    align-items: stretch;
+
+    .header-title-block,
+    .header-actions-block {
+      flex-basis: 100%;
+    }
+
+    .header-actions-block {
+      justify-content: flex-start;
+    }
+  }
+}
+
+@media (max-width: 560px) {
+  .exam-management-header .header-actions-block {
+    align-items: stretch;
+    flex-direction: column;
+
+    > div {
+      width: 100%;
+      flex-direction: column;
+    }
+  }
+
+  .exam-type-selector {
+    width: 100%;
+
+    select {
+      flex: 1;
+      min-width: 0;
+    }
+  }
+
+  .create-exam-btn,
+  .create-exam-btn button {
+    width: 100%;
+  }
+
+  .create-exam-btn button {
+    justify-content: center;
+  }
+
+  .exam-list-container {
+    padding: 0.875rem;
+  }
+
+  .exam-list-item {
+    padding: 1rem;
   }
 }

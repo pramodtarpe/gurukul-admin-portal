@@ -5,36 +5,53 @@ $text-main: #1e293b;
 $text-muted: #64748b;
 
 .user-management-container {
-  padding: 1.5rem;
   width: 100%;
-  max-width: 1200px;
+  max-width: var(--management-content-max-width, 1600px);
   min-width: 0;
   margin: 0 auto;
+  padding: 0;
+
   &.is-resizing {
     user-select: none;
   }
 
   .user-management-header {
-    margin-bottom: 2rem;
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    flex-wrap: wrap;
+    gap: 1rem 1.5rem;
+    margin: 0 0 var(--management-section-gap, 1.5rem);
+
+    .header-title-block {
+      flex: 1 1 16rem;
+      min-width: 0;
+    }
 
     h2 {
-      font-size: 1.75rem;
-      color: $text-main;
-      margin-bottom: 0.25rem;
+      margin: 0 0 0.35rem;
+      color: #0f172a;
+      font-size: clamp(1.5rem, 1.6vw, 1.875rem);
+      font-weight: 700;
+      line-height: 1.2;
+      letter-spacing: -0.025em;
     }
 
     p {
-      color: $text-muted;
       margin: 0;
+      color: $text-muted;
+      font-size: 0.9375rem;
+      line-height: 1.5;
     }
   }
 
   .table-card {
+    min-width: 0;
     background-color: #ffffff;
     border: 1px solid $border-color;
-    border-radius: 8px;
-    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
-    padding: 1.5rem;
+    border-radius: 14px;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+    padding: clamp(1rem, 1.5vw, 1.5rem);
   }
 
   .table-responsive {
@@ -294,23 +311,20 @@ $text-muted: #64748b;
 
 /* --- Search Bar Styles --- */
 .search-bar {
-  flex: 1;
-  /* Allows the search bar to grow */
-  max-width: 550px;
-  /* <--- INCREASE OR DECREASE THIS VALUE SLIGHTLY IF NEEDED */
-  margin: 0 2rem;
-  /* Keeps it evenly spaced between the Title and the Right edge/button */
+  flex: 1 1 28rem;
+  min-width: 0;
+  max-width: 44rem;
+  margin: 0;
 
   .search-form {
     display: flex;
     gap: 0.75rem;
     align-items: center;
     width: 100%;
-    /* Forces the form to stretch to the 550px max-width */
 
     input[type="email"] {
       flex: 1;
-      /* Forces the input box to eat up all the extra space */
+      min-width: 0;
       padding: 0.65rem 1rem;
       border: 1px solid $border-color;
       border-radius: 6px;
@@ -429,6 +443,7 @@ $text-muted: #64748b;
   color: #dc2626;
   cursor: pointer;
   transition: all 0.2s;
+  flex: 0 0 auto;
 
   &:hover {
     background-color: #fef2f2;
@@ -520,8 +535,255 @@ $text-muted: #64748b;
   }
 }
 
-.user-management-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
+@media (max-width: 768px) {
+  .user-management-container .user-management-header {
+    align-items: stretch;
+
+    .header-title-block,
+    .search-bar {
+      flex-basis: 100%;
+      max-width: none;
+    }
+  }
+
+  .btn-reset-search {
+    width: 100%;
+    justify-content: center;
+  }
+}
+
+@media (max-width: 520px) {
+  .search-bar .search-form {
+    flex-direction: column;
+    align-items: stretch;
+
+    button[type="submit"] {
+      justify-content: center;
+    }
+  }
+
+  .user-management-container .table-card {
+    padding: 0.875rem;
+  }
+}
+
+/* --- Refined User Detail Presentation --- */
+.user-detail-card {
+  overflow: hidden;
+  padding: 0 !important;
+}
+
+.user-profile-detail {
+  padding: 0;
+
+  .profile-hero {
+    display: flex;
+    align-items: center;
+    gap: 1.25rem;
+    padding: clamp(1.25rem, 2vw, 2rem);
+    background: linear-gradient(135deg, #f8fafc 0%, #eef2ff 100%);
+    border-bottom: 1px solid $border-color;
+  }
+
+  .profile-avatar-large {
+    width: 88px;
+    height: 88px;
+    margin: 0;
+    flex: 0 0 88px;
+    border: 4px solid #ffffff;
+    box-shadow: 0 6px 20px rgba(15, 23, 42, 0.1);
+
+    span {
+      width: 100%;
+      height: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+  }
+
+  .profile-identity {
+    min-width: 0;
+
+    .profile-eyebrow {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.35rem;
+      margin-bottom: 0.45rem;
+      color: $primary-color;
+      font-size: 0.76rem;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+    }
+
+    h3 {
+      margin: 0;
+      color: #0f172a;
+      font-size: clamp(1.35rem, 2vw, 1.75rem);
+      font-weight: 750;
+      line-height: 1.2;
+      letter-spacing: -0.02em;
+    }
+
+    p {
+      margin: 0.4rem 0 0;
+      color: $text-muted;
+      font-size: 0.95rem;
+      overflow-wrap: anywhere;
+    }
+  }
+
+  .profile-info-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 1rem;
+    margin: 0;
+    padding: clamp(1.25rem, 2vw, 2rem);
+
+    .info-item {
+      min-width: 0;
+      display: flex;
+      align-items: flex-start;
+      gap: 0.9rem;
+      padding: 1rem;
+      background: #ffffff;
+      border: 1px solid #e8edf4;
+      border-radius: 12px;
+      box-shadow: 0 1px 2px rgba(15, 23, 42, 0.025);
+      transition: border-color 0.2s ease, box-shadow 0.2s ease, transform 0.2s ease;
+
+      &:hover {
+        border-color: #c7d2fe;
+        box-shadow: 0 6px 18px rgba(79, 70, 229, 0.07);
+        transform: translateY(-1px);
+      }
+
+      .info-icon {
+        width: 40px;
+        height: 40px;
+        flex: 0 0 40px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        border-radius: 10px;
+        background: $primary-light;
+        color: $primary-color;
+
+        i {
+          font-size: 1.2rem;
+        }
+      }
+
+      .info-content {
+        min-width: 0;
+        flex: 1;
+      }
+
+      label {
+        margin-bottom: 0.3rem;
+        color: $text-muted;
+        font-size: 0.72rem;
+        font-weight: 700;
+        letter-spacing: 0.055em;
+      }
+
+      strong,
+      span {
+        display: block;
+        color: $text-main;
+        font-size: 0.96rem;
+        font-weight: 600;
+        line-height: 1.45;
+      }
+
+      .breakable-text {
+        overflow-wrap: anywhere;
+      }
+
+      .muted-text {
+        color: $text-muted;
+        font-weight: 500;
+      }
+
+      .joined-detail {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0.4rem;
+
+        small {
+          padding: 0.12rem 0.4rem;
+          border-radius: 999px;
+          background: $primary-light;
+          color: $primary-color;
+          font-size: 0.68rem;
+          font-weight: 700;
+          letter-spacing: 0.035em;
+        }
+      }
+    }
+  }
+
+  .profile-actions {
+    display: flex;
+    align-items: center;
+    padding: 0 2rem 2rem;
+  }
+}
+
+/* Joined date + time in the users table */
+.joined-cell {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.18rem;
+  min-width: 0;
+
+  .joined-date {
+    color: $text-main;
+    font-size: 0.88rem;
+    font-weight: 650;
+    white-space: nowrap;
+  }
+
+  .joined-time {
+    color: $text-muted;
+    font-size: 0.76rem;
+    font-weight: 500;
+    white-space: nowrap;
+  }
+}
+
+@media (max-width: 768px) {
+  .user-profile-detail {
+    .profile-info-grid {
+      grid-template-columns: 1fr;
+      padding: 1.25rem;
+    }
+
+    .profile-actions {
+      padding: 0 1.25rem 1.25rem;
+    }
+  }
+}
+
+@media (max-width: 520px) {
+  .user-profile-detail {
+    .profile-hero {
+      align-items: flex-start;
+      padding: 1.25rem;
+    }
+
+    .profile-avatar-large {
+      width: 64px;
+      height: 64px;
+      flex-basis: 64px;
+      font-size: 1.2rem;
+    }
+
+    .profile-info-grid .info-item {
+      padding: 0.9rem;
+    }
+  }
 }

@@ -6,57 +6,72 @@ $text-muted: #64748b;
 
 // ===================== LAYOUT =====================
 .news-management-container {
-  padding: 1.5rem;
-  max-width: 1200px;
+  width: 100%;
+  max-width: var(--management-content-max-width, 1600px);
+  min-width: 0;
   margin: 0 auto;
+  padding: 0;
 }
 
 .news-header {
   display: flex;
   justify-content: space-between;
-  align-items: center;
-  /* Aligns title block with the top-right button */
-  margin-bottom: 1.5rem;
+  align-items: flex-start;
+  gap: 1rem;
+  margin-bottom: var(--management-section-gap, 1.5rem);
 
   .header-title-block {
+    min-width: 0;
+
     h2 {
-      font-size: 1.875rem;
-      font-weight: 600;
-      color: #1a1a2e;
-      margin: 0 0 0.25rem;
+      margin: 0;
+      color: #0f172a;
+      font-size: clamp(1.5rem, 1.6vw, 1.875rem);
+      font-weight: 700;
+      line-height: 1.2;
+      letter-spacing: -0.025em;
     }
 
     p {
-      font-size: 0.938rem;
-      color: #6b7280;
-      margin: 0;
+      max-width: 48rem;
+      margin: 0.375rem 0 0;
+      color: #64748b;
+      font-size: 0.9375rem;
+      line-height: 1.5;
     }
+  }
+
+  > .btn {
+    flex-shrink: 0;
   }
 }
 
 // ===================== CARDS =====================
 .news-list-card {
   background: #ffffff;
-  border-radius: 12px;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1), 0 1px 2px rgba(0, 0, 0, 0.06);
-  margin-bottom: 1.5rem;
+  border: 1px solid #e2e8f0;
+  border-radius: 14px;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+  overflow: hidden;
 }
 
 .card-header {
-  padding: 1rem 1.5rem;
-  border-bottom: 1px solid #e5e7eb;
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 1rem;
+  padding: 1rem 1.25rem;
+  border-bottom: 1px solid #e2e8f0;
 
   h3 {
-    font-size: 1.125rem;
-    font-weight: 600;
-    color: #1a1a2e;
     margin: 0;
     display: flex;
     align-items: center;
     gap: 0.5rem;
+    color: #0f172a;
+    font-size: 1rem;
+    font-weight: 600;
+    line-height: 1.4;
 
     i {
       color: #6366f1;
@@ -98,7 +113,7 @@ $text-muted: #64748b;
 }
 
 .card-body {
-  padding: 1.5rem;
+  padding: clamp(1rem, 1.5vw, 1.5rem);
 }
 
 // ===================== BUTTONS =====================
@@ -1001,14 +1016,20 @@ $text-muted: #64748b;
 
 // ===================== RESPONSIVE =====================
 @media (max-width: 768px) {
-  .news-management-container {
-    padding: 1rem;
+  .news-header {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 1rem;
+
+    > .btn {
+      align-self: flex-start;
+    }
   }
 
   .card-header.with-actions {
     flex-direction: column;
     align-items: flex-start;
-    gap: 0.5rem;
+    gap: 0.75rem;
   }
 
   .image-grid {
