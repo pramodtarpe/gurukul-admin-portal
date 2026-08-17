@@ -2,64 +2,153 @@
 
   <div class="ads-header">
     <div class="header-title-block">
-      <h2>Ads Management</h2>
-      <p>Upload up to 5 images for the home screen carousel. Images are uploaded automatically when selected.</p>
+      <div class="title-row">
+        <div>
+          <h2>Ads Management</h2>
+          <p>Manage the images displayed in the home screen carousel.</p>
+        </div>
+
+        <div class="slot-summary">
+          <i class="ph ph-images"></i>
+          <span>Up to {{ maxImages }} images</span>
+        </div>
+      </div>
     </div>
   </div>
 
   <div class="ads-card">
     <div class="card-header">
-      <h3><i class="ph ph-images"></i> Carousel Slots</h3>
+      <div class="card-title">
+        <div class="card-title-icon">
+          <i class="ph ph-images"></i>
+        </div>
+
+        <div>
+          <h3>Carousel Images</h3>
+          <p>Images are uploaded automatically after selection.</p>
+        </div>
+      </div>
+
+      <div class="format-note">
+        <i class="ph ph-info"></i>
+        <span>JPG / PNG · Max 5MB</span>
+      </div>
     </div>
+
     <div class="card-body">
 
       <div class="loader-wrapper" *ngIf="isLoadingBanners && !hasLoadedImages()">
-        <i class="ph ph-spinner ph-spin"></i>
+        <div class="loader-icon">
+          <i class="ph ph-spinner ph-spin"></i>
+        </div>
         <p>Loading carousel images...</p>
       </div>
 
       <div class="image-slots-grid">
-        <div *ngFor="let slot of imageSlots; let i = index" 
+        <div
+          *ngFor="let slot of imageSlots; let i = index"
+          class="slot-card"
           [class.has-image]="slot.imageUrl || slot.previewUrl"
           [class.removing]="slot.removing"
-          class="slot-card">
-          
-          <!-- Slot Header with Remove Button -->
+        >
+
+          <!-- Slot Header -->
           <div class="slot-header">
-            <span class="slot-label">Slot {{ i + 1 }}</span>
-            <button type="button" *ngIf="canRemove(slot)" (click)="removeImage(i)" [disabled]="slot.uploading || slot.removing"
-              title="Remove image" class="remove-btn">
+            <div class="slot-title">
+              <span class="slot-number">{{ i + 1 }}</span>
+              <span class="slot-label">Carousel Slot</span>
+            </div>
+
+            <button
+              type="button"
+              *ngIf="canRemove(slot)"
+              (click)="removeImage(i)"
+              [disabled]="slot.uploading || slot.removing"
+              title="Remove image"
+              aria-label="Remove image"
+              class="remove-btn"
+            >
               <i class="ph ph-trash"></i>
             </button>
           </div>
 
           <!-- Live Image -->
           <div class="preview-zone" *ngIf="!slot.file && slot.imageUrl && !slot.removing">
-            <img [src]="slot.imageUrl" (error)="onImageError($event)" alt="Slot {{ i + 1 }} image" />
-            <span class="live-badge"><i class="ph ph-check-circle"></i> Live</span>
+            <img
+              [src]="slot.imageUrl"
+              (error)="onImageError($event)"
+              alt="Slot {{ i + 1 }} image"
+            />
+
+            <div class="preview-gradient"></div>
+
+            <span class="status-badge live-badge">
+              <i class="ph ph-check-circle-fill"></i>
+              Live
+            </span>
           </div>
 
-          <!-- NEW: Shimmer during deletion -->
+          <!-- Removing Image -->
           <div class="preview-zone removing-active" *ngIf="slot.removing">
             <img [src]="slot.imageUrl || ''" alt="Removing preview" />
             <div class="shimmer-overlay"></div>
-            <span class="removing-badge"><i class="ph ph-spinner ph-spin"></i> Removing...</span>
+
+            <span class="status-badge removing-badge">
+              <i class="ph ph-spinner ph-spin"></i>
+              Removing...
+            </span>
           </div>
 
-          <!-- Shimmer during upload -->
+          <!-- Uploading Image -->
           <div class="preview-zone shimmer-active" *ngIf="slot.file && slot.uploading">
-            <img [src]="slot.previewUrl || ''" alt="Slot {{ i + 1 }} preview" />
+            <img
+              [src]="slot.previewUrl || ''"
+              alt="Slot {{ i + 1 }} preview"
+            />
+
             <div class="shimmer-overlay"></div>
-            <span class="new-badge"><i class="ph ph-spinner ph-spin"></i> Uploading...</span>
+
+            <span class="status-badge uploading-badge">
+              <i class="ph ph-spinner ph-spin"></i>
+              Uploading...
+            </span>
           </div>
 
           <!-- Empty Upload Area -->
-          <div class="upload-drop-area" *ngIf="!slot.file && !slot.imageUrl && !slot.removing">
-            <input type="file" #fileInput (change)="onFileSelected($event, i)" accept="image/*" style="display:none" />
-            <button type="button" class="upload-btn" (click)="fileInput.click()">
-              <i class="ph ph-upload-simple"></i> Upload Image {{ i + 1 }}
+          <div
+            class="upload-drop-area"
+            *ngIf="!slot.file && !slot.imageUrl && !slot.removing"
+          >
+            <input
+              type="file"
+              #fileInput
+              (change)="onFileSelected($event, i)"
+              accept="image/*"
+              hidden
+            />
+
+            <div class="upload-icon">
+              <i class="ph ph-image-square"></i>
+            </div>
+
+            <div class="upload-copy">
+              <strong>Add carousel image</strong>
+              <span>Choose a JPG or PNG file</span>
+            </div>
+
+            <button
+              type="button"
+              class="upload-btn"
+              (click)="fileInput.click()"
+            >
+              <i class="ph ph-upload-simple"></i>
+              <span>Upload Image {{ i + 1 }}</span>
             </button>
-            <p class="hint">Max 5MB, JPG/PNG</p>
+
+            <p class="hint">
+              <i class="ph ph-info"></i>
+              Maximum file size: 5MB
+            </p>
           </div>
 
         </div>
