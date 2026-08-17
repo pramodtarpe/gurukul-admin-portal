@@ -401,6 +401,10 @@ export class NewsManagementComponent implements OnInit {
     }
   }
 
+  hasNewsContent(news: INewsItem): boolean {
+    return !!news?.content?.trim();
+  }
+
   isExpanded(newsId: string): boolean {
     return this.expandedNewsIds.has(newsId);
   }

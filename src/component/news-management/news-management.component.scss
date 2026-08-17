@@ -1041,3 +1041,52 @@ $text-muted: #64748b;
     line-clamp: 2;
   }
 }
+
+// ===================== NEWS LIST REFINEMENTS =====================
+.news-list-card .list-heading {
+  display: flex; align-items: center; gap: .65rem;
+  .list-heading-icon { width: 36px; height: 36px; flex: 0 0 36px; display: grid; place-items: center; color: $primary-color; background: $primary-light; border-radius: 9px; }
+  h3 { display: block; }
+  p { margin: .1rem 0 0; color: $text-muted; font-size: .75rem; }
+}
+
+.news-list-item {
+  border: 1px solid $border-color; border-radius: 10px; overflow: hidden;
+  &:last-child { border-bottom: 1px solid $border-color; }
+  &.is-expanded { margin-left: 0; border-left: 1px solid #c7d2fe; border-color: #c7d2fe; background: #fff; }
+
+  .news-title-row { min-width: 0; display: flex; align-items: center; gap: .5rem; .news-title { min-width: 0; } }
+  .news-type-badge {
+    flex: 0 0 auto; padding: .2rem .45rem; border-radius: 999px; font-size: .65rem; font-weight: 700; white-space: nowrap;
+    &.media-only { color: #0369a1; background: #f0f9ff; }
+    &.title-only { color: $text-muted; background: #f1f5f9; }
+  }
+
+  .news-expanded-body {
+    display: flex; flex-direction: column; gap: .8rem; padding: 1rem 1.25rem 1.25rem; background: #f8fafc;
+    .content-col.rich-text-content { margin-bottom: 0; }
+
+    .section-heading {
+      display: flex; align-items: center; justify-content: space-between; gap: .5rem; margin-bottom: .4rem; color: #475569; font-size: .7rem; font-weight: 700; text-transform: uppercase;
+      .section-heading-main { display: inline-flex; align-items: center; gap: .35rem; }
+      .section-status, .attachment-count { color: $text-muted; font-size: .64rem; text-transform: none; }
+    }
+
+    .empty-content-state {
+      min-height: 72px; display: flex; align-items: center; gap: .75rem; padding: .8rem .9rem; background: #fff; border: 1px dashed #cbd5e1; border-radius: 8px;
+      .empty-content-icon { width: 36px; height: 36px; flex: 0 0 36px; display: grid; place-items: center; color: $text-muted; background: #f1f5f9; border-radius: 9px; }
+      .empty-content-copy {
+        strong { display: block; color: #334155; font-size: .8rem; }
+        p { display: block; margin: .12rem 0 0; color: $text-muted; font-size: .73rem; line-height: 1.4; -webkit-line-clamp: unset; line-clamp: unset; overflow: visible; }
+      }
+    }
+  }
+}
+
+.no-news-fallback h4 { margin: 0 0 .35rem; color: #0f172a; }
+.no-news-fallback .empty-state-action { margin-top: 1rem; }
+.optional-label { margin-left: .3rem; color: $text-muted; font-size: .7rem; font-weight: 500; }
+
+@media (max-width: 768px) {
+  .news-list-item .news-title-row { align-items: flex-start; flex-direction: column; }
+}
