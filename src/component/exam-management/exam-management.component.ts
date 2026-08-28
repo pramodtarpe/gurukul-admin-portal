@@ -16,13 +16,14 @@ import { UserAttemptsComponent } from '../user-attempts/user-attempts.component'
   styleUrl: './exam-management.component.scss'
 })
 export class ExamManagementComponent implements OnInit {
-  examTypes: string[] = ['FREE', 'FOREST_BHARTI', 'POLICE_BHARTI'];
+  examTypes: string[] = ['FREE', 'FOREST_BHARTI', 'POLICE_BHARTI', 'EXCLUSIVE_EXAM'];
   selectedExamType: string = 'FREE';
 
   examTypeTranslations: { [key: string]: string } = {
     'FREE': 'मोफत चाचणी',
     'FOREST_BHARTI': 'वनरक्षक भरती',
-    'POLICE_BHARTI': 'पोलीस भरती'
+    'POLICE_BHARTI': 'पोलीस भरती',
+    'EXCLUSIVE_EXAM': 'विशेष परीक्षा'
   };
 
   examData: any[] = [];

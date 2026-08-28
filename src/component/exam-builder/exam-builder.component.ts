@@ -114,11 +114,12 @@ export class ExamBuilderComponent implements OnInit, OnChanges {
   @Output() cancel = new EventEmitter<void>();
 
   examForm!: FormGroup;
-  examTypes: string[] = ['FREE', 'FOREST_BHARTI', 'POLICE_BHARTI'];
+  examTypes: string[] = ['FREE', 'FOREST_BHARTI', 'POLICE_BHARTI', 'EXCLUSIVE_EXAM'];
   examTypeTranslations: { [key: string]: string } = {
     'FREE': 'मोफत',
     'FOREST_BHARTI': 'वनरक्षक भरती',
-    'POLICE_BHARTI': 'पोलीस भरती'
+    'POLICE_BHARTI': 'पोलीस भरती',
+    'EXCLUSIVE_EXAM': 'विशेष परीक्षा'
   };
 
   activeSectionIndex: number = 0;
