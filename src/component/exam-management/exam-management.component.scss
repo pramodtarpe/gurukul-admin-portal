@@ -267,6 +267,27 @@ $bg-card: #ffffff;
       }
     }
 
+    .add-entitlement-btn {
+      width: auto;
+      gap: 0.45rem;
+      padding: 0 0.8rem;
+      white-space: nowrap;
+      background-color: #ecfdf5;
+      border: 1px solid #a7f3d0;
+      color: #047857;
+
+      &:hover {
+        background-color: #d1fae5;
+        border-color: #6ee7b7;
+        color: #065f46;
+      }
+
+      &:focus-visible {
+        outline: 3px solid rgba(16, 185, 129, 0.25);
+        outline-offset: 2px;
+      }
+    }
+
     .delete-exam-btn {
       background-color: white;
       border: 1px solid #fecaca;
@@ -485,5 +506,11 @@ $bg-card: #ffffff;
 
   .exam-list-item {
     padding: 1rem;
+    align-items: stretch;
+    flex-direction: column;
+
+    .exam-controls {
+      justify-content: flex-end;
+    }
   }
 }

@@ -57,6 +57,12 @@
           </div>
 
           <div class="exam-controls">
+            <button *ngIf="selectedExamType === 'EXCLUSIVE_EXAM' && exam.examType === 'EXCLUSIVE_EXAM'"
+              type="button" class="add-entitlement-btn" (click)="openEntitlementDialog(exam)"
+              title="Add Entitlements" [attr.aria-label]="'Add entitlements for ' + exam.title">
+              <i class="ph ph-user-plus" aria-hidden="true"></i>
+              <span>Add entitlement</span>
+            </button>
             <button class="view-attempts-btn" (click)="viewAttempts(exam)" title="View Attempts"
               [disabled]="isOpeningAttemptsFor === exam.examId">
               <i class="ph"
@@ -97,6 +103,10 @@
     <ga-user-attempts *ngIf="showAttemptsModal && selectedExamForAttempts" [examId]="selectedExamForAttempts.examId"
       [examTitle]="selectedExamForAttempts.title" (close)="closeAttemptsModal()">
     </ga-user-attempts>
+
+    <ga-exclusive-entitlement-dialog *ngIf="selectedExamForEntitlement" [exam]="selectedExamForEntitlement"
+      (close)="closeEntitlementDialog()">
+    </ga-exclusive-entitlement-dialog>
 
     <!-- Warning Dialog for Overwriting Drafts -->
     @if (showDraftWarningDialog) {

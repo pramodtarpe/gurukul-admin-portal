@@ -5,6 +5,24 @@ import { Injectable } from '@angular/core';
 })
 export class FileExportService {
 
+  downloadCsvFile(values: string[], fileName: string): void {
+    const csvContent = values
+      .map(value => `"${value.replace(/"/g, '""')}"`)
+      .join('\r\n');
+    const csvBlob = new Blob(['\uFEFF', csvContent], { type: 'text/csv;charset=utf-8' });
+    const downloadUrl = URL.createObjectURL(csvBlob);
+    const downloadAnchorNode = document.createElement('a');
+
+    downloadAnchorNode.href = downloadUrl;
+    downloadAnchorNode.download = fileName;
+    downloadAnchorNode.style.display = 'none';
+    document.body.appendChild(downloadAnchorNode);
+    downloadAnchorNode.click();
+    downloadAnchorNode.remove();
+
+    setTimeout(() => URL.revokeObjectURL(downloadUrl));
+  }
+
   /**
    * Converts a JavaScript object to a JSON string and triggers a browser download.
    * 

@@ -3,6 +3,21 @@ import { HttpClient, HttpBackend } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { environment } from '../../environments/environment';
 
+export interface ExclusiveEntitlementRequest {
+  emails: string[];
+  resourceId: string;
+  resourceType: 'EXCLUSIVE_EXAM';
+  transactionPrefix: 'ADMIN_GRANTED_EXCLUSIVE_EXAM';
+}
+
+export interface UserEntitlement {
+  email: string;
+  resourceId: string;
+  resourceType: string;
+  transactionId: string;
+  grantedAt: number;
+}
+
 @Injectable({
   providedIn: 'root'
 })
@@ -56,6 +71,11 @@ export class CommunicationService {
   deleteExam(examId: string): Observable<any> {
     const apiUrl = `${environment.apiBase}/api/admin/exam/${examId}`;
     return this.http.delete<any>(apiUrl);
+  }
+
+  grantExclusiveExamEntitlements(payload: ExclusiveEntitlementRequest): Observable<UserEntitlement[] | null> {
+    const apiUrl = `${environment.apiBase}/api/admin/exclusive/grant-entitlement`;
+    return this.http.post<UserEntitlement[] | null>(apiUrl, payload);
   }
 
   // --- USER MANAGEMENT APIs ---

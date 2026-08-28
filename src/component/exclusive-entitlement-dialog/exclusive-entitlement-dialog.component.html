@@ -1,0 +1,170 @@
+<div class="entitlement-modal-overlay" (mousedown)="closeDialog()">
+  <section class="entitlement-modal" role="dialog" aria-modal="true"
+    aria-labelledby="entitlement-dialog-title" [attr.aria-busy]="isGranting"
+    (mousedown)="$event.stopPropagation()">
+    <header class="modal-header">
+      <div class="title-block">
+        <span class="title-icon" aria-hidden="true"><i class="ph ph-user-plus"></i></span>
+        <div>
+          <h2 id="entitlement-dialog-title">Add exam entitlements</h2>
+          <p>{{ exam.title }}</p>
+        </div>
+      </div>
+      <button type="button" class="close-btn" (click)="closeDialog()" [disabled]="isGranting"
+        aria-label="Close add entitlement dialog">
+        <i class="ph ph-x" aria-hidden="true"></i>
+      </button>
+    </header>
+
+    <div class="modal-body">
+      <div class="exam-reference">
+        <span>Exam ID</span>
+        <code>{{ exam.examId }}</code>
+      </div>
+
+      <div class="field-grid">
+        <div class="form-field">
+          <label for="entitlementResourceType">Resource Type</label>
+          <select id="entitlementResourceType" [(ngModel)]="selectedResourceType" [disabled]="isGranting">
+            <option *ngFor="let resourceType of resourceTypes" [value]="resourceType">{{ resourceType }}</option>
+          </select>
+        </div>
+
+        <div class="form-field">
+          <label for="entitlementTransactionPrefix">Transaction Prefix</label>
+          <select id="entitlementTransactionPrefix" [(ngModel)]="selectedTransactionPrefix"
+            [disabled]="isGranting">
+            <option *ngFor="let prefix of transactionPrefixes" [value]="prefix">{{ prefix }}</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="input-method-selector" aria-label="Choose how to add student emails">
+        <button type="button" [class.active]="inputMethod === 'csv'"
+          [attr.aria-pressed]="inputMethod === 'csv'" (click)="setInputMethod('csv')"
+          [disabled]="isReadingFile || isGranting">
+          <i class="ph ph-file-csv" aria-hidden="true"></i>
+          Upload CSV
+        </button>
+        <button type="button" [class.active]="inputMethod === 'manual'"
+          [attr.aria-pressed]="inputMethod === 'manual'" (click)="setInputMethod('manual')"
+          [disabled]="isReadingFile || isGranting">
+          <i class="ph ph-keyboard" aria-hidden="true"></i>
+          Enter manually
+        </button>
+      </div>
+
+      <section class="input-method-panel" *ngIf="inputMethod === 'csv'" aria-label="CSV email upload">
+        <div class="form-field csv-field">
+          <div class="field-label-row">
+            <label for="entitlementCsvFile">Student emails CSV</label>
+            <details class="csv-example-help">
+              <summary aria-label="Show a CSV format example" title="Show CSV example">?</summary>
+              <div class="csv-example-popover">
+                <strong>CSV example</strong>
+                <pre>student1&#64;mail.com,
+student2&#64;mail.com,
+student3&#64;mail.com,
+student4&#64;mail.com,
+student5&#64;mail.com</pre>
+              </div>
+            </details>
+          </div>
+          <input #csvFileInput id="entitlementCsvFile" class="csv-file-input" type="file"
+            accept=".csv,text/csv" (change)="onFileSelected($event)" [disabled]="isReadingFile || isGranting"
+            aria-describedby="csv-format-help" />
+          <p id="csv-format-help" class="field-help">
+            Use one email per row or separate emails with commas. Empty rows and trailing commas are allowed.
+          </p>
+        </div>
+
+        <div class="file-status reading" *ngIf="isReadingFile" aria-live="polite">
+          <span class="small-spinner" aria-hidden="true"></span>
+          Reading CSV file...
+        </div>
+
+        <div class="file-status valid"
+          *ngIf="selectedFile && !isReadingFile && emails.length > 0 && !fileError"
+          aria-live="polite">
+          <i class="ph ph-check-circle" aria-hidden="true"></i>
+          <div>
+            <strong>{{ selectedFile.name }}</strong>
+            <span>{{ emails.length }} valid {{ emails.length === 1 ? 'email' : 'emails' }} ready</span>
+            <small *ngIf="duplicateCount > 0">
+              {{ duplicateCount }} duplicate {{ duplicateCount === 1 ? 'entry was' : 'entries were' }} removed.
+            </small>
+          </div>
+        </div>
+      </section>
+
+      <section class="input-method-panel" *ngIf="inputMethod === 'manual'" aria-label="Manual email entry">
+        <div class="form-field manual-email-field">
+          <label for="manualEntitlementEmails">Student email addresses</label>
+          <textarea #manualEmailsInput id="manualEntitlementEmails" class="manual-email-textarea"
+            [ngModel]="manualEmailInput" (ngModelChange)="updateManualEmails($event)"
+            [disabled]="isGranting" rows="7" inputmode="email" spellcheck="false" autocomplete="off"
+            autocapitalize="none"
+            placeholder="student1&#64;mail.com,&#10;student2&#64;mail.com&#10;student3&#64;mail.com"
+            aria-describedby="manual-email-help" [attr.aria-invalid]="invalidEmails.length > 0"></textarea>
+          <p id="manual-email-help" class="field-help">
+            Separate addresses with commas, semicolons, or new lines. Duplicates are removed automatically.
+          </p>
+        </div>
+
+        <div class="manual-entry-summary" *ngIf="manualEmailInput.trim()" aria-live="polite">
+          <span class="valid-count"><i class="ph ph-check-circle" aria-hidden="true"></i>
+            {{ emails.length }} valid</span>
+          <span class="invalid-count" *ngIf="invalidEmails.length > 0">
+            <i class="ph ph-warning-circle" aria-hidden="true"></i> {{ invalidEmails.length }} invalid
+          </span>
+          <span class="duplicate-count" *ngIf="duplicateCount > 0">
+            <i class="ph ph-copy" aria-hidden="true"></i> {{ duplicateCount }} duplicate
+          </span>
+        </div>
+      </section>
+
+      <div class="validation-message" *ngIf="fileError" role="alert">
+        <i class="ph ph-warning-circle" aria-hidden="true"></i>
+        <div>
+          <strong>{{ fileError }}</strong>
+          <span *ngIf="invalidEmails.length > 0">Invalid: {{ invalidEmailPreview }}</span>
+        </div>
+      </div>
+
+      <div class="validation-message submission-error" *ngIf="submitError" role="alert">
+        <i class="ph ph-warning" aria-hidden="true"></i>
+        <span>{{ submitError }}</span>
+      </div>
+
+      <section class="failed-entitlements" *ngIf="failedEmails.length > 0"
+        aria-labelledby="failed-entitlements-title">
+        <div class="failed-entitlements-header">
+          <div>
+            <h3 id="failed-entitlements-title">Failed emails</h3>
+            <span>{{ failedEmails.length }} {{ failedEmails.length === 1 ? 'entitlement' : 'entitlements' }}</span>
+          </div>
+          <button type="button" class="download-failed-btn" (click)="downloadFailedEmailsCsv()">
+            <i class="ph ph-download-simple" aria-hidden="true"></i>
+            Download CSV
+          </button>
+        </div>
+        <ul class="failed-entitlements-list">
+          <li *ngFor="let email of failedEmails">
+            <i class="ph ph-envelope-simple" aria-hidden="true"></i>
+            <span>{{ email }}</span>
+          </li>
+        </ul>
+        <p>The Confirm button will retry only these failed emails.</p>
+      </section>
+    </div>
+
+    <footer class="modal-footer">
+      <button type="button" class="cancel-btn" (click)="closeDialog()" [disabled]="isGranting">Cancel</button>
+      <button type="button" class="confirm-btn" (click)="confirmGrant()" [disabled]="!canConfirm">
+        <span *ngIf="isGranting" class="button-spinner" aria-hidden="true"></span>
+        <i *ngIf="!isGranting" class="ph ph-check" aria-hidden="true"></i>
+        {{ confirmButtonLabel }}
+      </button>
+    </footer>
+  </section>
+</div>

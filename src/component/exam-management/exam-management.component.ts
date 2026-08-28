@@ -6,11 +6,19 @@ import { RouterLink, ActivatedRoute, Router } from '@angular/router';
 import { ConfirmDialogComponent } from '../confirm-dialog/confirm-dialog.component';
 import { NotificationService } from '../../service/notification.service';
 import { UserAttemptsComponent } from '../user-attempts/user-attempts.component';
+import { ExclusiveEntitlementDialogComponent } from '../exclusive-entitlement-dialog/exclusive-entitlement-dialog.component';
 
 @Component({
   selector: 'ga-exam-management',
   standalone: true,
-  imports: [FormsModule, CommonModule, RouterLink, ConfirmDialogComponent, UserAttemptsComponent],
+  imports: [
+    FormsModule,
+    CommonModule,
+    RouterLink,
+    ConfirmDialogComponent,
+    UserAttemptsComponent,
+    ExclusiveEntitlementDialogComponent
+  ],
   providers: [CommunicationService],
   templateUrl: './exam-management.component.html',
   styleUrl: './exam-management.component.scss'
@@ -36,6 +44,7 @@ export class ExamManagementComponent implements OnInit {
   showAttemptsModal = false;
   selectedExamForAttempts: any = null;
   isOpeningAttemptsFor: string | null = null;
+  selectedExamForEntitlement: any = null;
   hasDraft: boolean = false;
   showDraftWarningDialog: boolean = false;
 
@@ -161,6 +170,18 @@ export class ExamManagementComponent implements OnInit {
   closeAttemptsModal(): void {
     this.showAttemptsModal = false;
     this.selectedExamForAttempts = null;
+  }
+
+  openEntitlementDialog(exam: any): void {
+    if (this.selectedExamType !== 'EXCLUSIVE_EXAM' || exam?.examType !== 'EXCLUSIVE_EXAM') {
+      return;
+    }
+
+    this.selectedExamForEntitlement = exam;
+  }
+
+  closeEntitlementDialog(): void {
+    this.selectedExamForEntitlement = null;
   }
 
   deleteExam(exam: any): void {
