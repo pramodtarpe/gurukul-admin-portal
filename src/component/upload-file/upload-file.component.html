@@ -8,11 +8,9 @@
 
   <div class="form-wrapper">
     <div class="form-group">
-      <label>Exam Type</label>
-      <select [(ngModel)]="selectedExamType" [disabled]="isUploading">
-        <option value="FREE">मोफत चाचणी (Free)</option>
-        <option value="FOREST_BHARTI">वनरक्षक भरती (Forest)</option>
-        <option value="POLICE_BHARTI">पोलीस भरती (Police)</option>
+      <label for="pdfType">PDF Type</label>
+      <select id="pdfType" [(ngModel)]="selectedExamType" [disabled]="isUploading">
+        <option *ngFor="let type of pdfTypes" [value]="type.value">{{ type.label }} ({{ type.englishLabel }})</option>
       </select>
     </div>
 

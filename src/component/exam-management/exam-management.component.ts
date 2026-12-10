@@ -44,7 +44,7 @@ export class ExamManagementComponent implements OnInit {
   showAttemptsModal = false;
   selectedExamForAttempts: any = null;
   isOpeningAttemptsFor: string | null = null;
-  selectedExamForEntitlement: any = null;
+  selectedExamForEntitlement: { examId: string; title: string } | null = null;
   hasDraft: boolean = false;
   showDraftWarningDialog: boolean = false;
 

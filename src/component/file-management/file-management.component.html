@@ -9,22 +9,24 @@
 
     <div class="header-actions-block">
       <span class="exam-type-selector">
-        <label for="examType">Exam Type:</label>
+        <label for="examType">PDF Type:</label>
         <select id="examType" [(ngModel)]="selectedExamType" (change)="onExamTypeChange()" [disabled]="isLoading">
-          <option *ngFor="let type of examTypes" [value]="type">
-            {{ examTypeTranslations[type] || type }}
+          <option *ngFor="let type of pdfTypes" [value]="type.value">
+            {{ type.label }}
           </option>
         </select>
       </span>
 
       <span class="upload-file-btn">
-        <button class="primary-btn" routerLink="/upload-file"><i class="ph ph-upload-simple"></i> Upload New File</button>
+        <button class="primary-btn" routerLink="/upload-file" [queryParams]="{ type: selectedExamType }">
+          <i class="ph ph-upload-simple"></i> Upload New File
+        </button>
       </span>
     </div>
   </div>
 
   <div class="pdf-list-container" *ngIf="selectedExamType">
-    <h3>{{ examTypeTranslations[selectedExamType] || selectedExamType }} PDF List</h3>
+    <h3>PDF List – {{ selectedPdfTypeLabel }}</h3>
 
     <div class="loader-wrapper" *ngIf="isLoading">
       <div class="spinner"></div>
@@ -44,12 +46,27 @@
           </div>
 
           <div class="pdf-controls">
-            <a *ngIf="pdf.fileUrl" [href]="pdf.fileUrl" target="_blank" class="view-pdf-btn" title="View PDF"><i class="ph ph-file-pdf"></i></a>
+            <ng-container *ngIf="isExclusivePdf(pdf)">
+              <button type="button" class="add-entitlement-btn" (click)="openEntitlementDialog(pdf)"
+                [attr.aria-label]="'Add entitlements for ' + pdf.title">
+                <i class="ph ph-user-plus" aria-hidden="true"></i> Add entitlement
+              </button>
+              <button type="button" class="view-pdf-btn" (click)="previewExclusivePdf(pdf)"
+                title="View PDF" aria-label="View PDF">
+                <i class="ph ph-file-pdf" aria-hidden="true"></i>
+              </button>
+            </ng-container>
+            <a *ngIf="selectedExamType !== 'EXCLUSIVE_PDF' && pdf.examType !== 'EXCLUSIVE_PDF' && pdf.fileUrl"
+              [href]="pdf.fileUrl" target="_blank" rel="noopener" class="view-pdf-btn" title="View PDF"><i class="ph ph-file-pdf"></i></a>
             <button (click)="deletePdf(pdf.pdfId)" class="delete-btn" title="Delete PDF"><i class="ph ph-trash"></i></button>
           </div>
         </div>
       </ng-container>
     </div>
+
+    <ga-exclusive-entitlement-dialog *ngIf="selectedPdfForEntitlement" [resource]="selectedPdfForEntitlement"
+      (close)="selectedPdfForEntitlement = null">
+    </ga-exclusive-entitlement-dialog>
 
     <!-- Confirmation Dialog -->
     @if (showConfirmDialog && pdfToDelete) {

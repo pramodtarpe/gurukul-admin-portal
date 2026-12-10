@@ -6,8 +6,8 @@
       <div class="title-block">
         <span class="title-icon" aria-hidden="true"><i class="ph ph-user-plus"></i></span>
         <div>
-          <h2 id="entitlement-dialog-title">Add exam entitlements</h2>
-          <p>{{ exam.title }}</p>
+          <h2 id="entitlement-dialog-title">Add {{ resourceLabel }} entitlements</h2>
+          <p>{{ resource.title }}</p>
         </div>
       </div>
       <button type="button" class="close-btn" (click)="closeDialog()" [disabled]="isGranting"
@@ -17,25 +17,20 @@
     </header>
 
     <div class="modal-body">
-      <div class="exam-reference">
-        <span>Exam ID</span>
-        <code>{{ exam.examId }}</code>
+      <div class="resource-reference">
+        <span>{{ resourceLabel === 'PDF' ? 'PDF' : 'Exam' }} ID</span>
+        <code>{{ resource.id }}</code>
       </div>
 
       <div class="field-grid">
         <div class="form-field">
           <label for="entitlementResourceType">Resource Type</label>
-          <select id="entitlementResourceType" [(ngModel)]="selectedResourceType" [disabled]="isGranting">
-            <option *ngFor="let resourceType of resourceTypes" [value]="resourceType">{{ resourceType }}</option>
-          </select>
+          <input id="entitlementResourceType" type="text" [value]="resource.type" readonly />
         </div>
 
         <div class="form-field">
           <label for="entitlementTransactionPrefix">Transaction Prefix</label>
-          <select id="entitlementTransactionPrefix" [(ngModel)]="selectedTransactionPrefix"
-            [disabled]="isGranting">
-            <option *ngFor="let prefix of transactionPrefixes" [value]="prefix">{{ prefix }}</option>
-          </select>
+          <input id="entitlementTransactionPrefix" type="text" [value]="transactionPrefix" readonly />
         </div>
       </div>
 

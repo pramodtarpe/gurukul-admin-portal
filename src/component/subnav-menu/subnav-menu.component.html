@@ -48,7 +48,8 @@
           </a>
         </li>
         <li class="nav-item">
-          <a routerLink="/file" routerLinkActive="active" [routerLinkActiveOptions]="{exact: true}"
+          <a routerLink="/file" routerLinkActive="active"
+            [routerLinkActiveOptions]="{ paths: 'exact', queryParams: 'ignored', matrixParams: 'ignored', fragment: 'ignored' }"
             ariaCurrentWhenActive="page" aria-label="File Management" [attr.title]="collapsed ? 'File Management' : null">
             <i class="ph ph-folder-open" aria-hidden="true"></i>
             <span class="nav-label">File Management</span>

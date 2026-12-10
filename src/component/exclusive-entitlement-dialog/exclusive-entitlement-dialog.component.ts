@@ -16,15 +16,16 @@ import { HttpErrorResponse } from '@angular/common/http';
 import {
   CommunicationService,
   ExclusiveEntitlementRequest,
+  ExclusiveResourceType,
   UserEntitlement
 } from '../../service/communication/communication.service';
 import { NotificationService } from '../../service/notification.service';
 import { FileExportService } from '../../service/file-export.service';
 
-interface ExclusiveExamSummary {
-  examId: string;
+export interface ExclusiveEntitlementResource {
+  id: string;
   title: string;
-  examType?: string;
+  type: ExclusiveResourceType;
 }
 
 export interface ParsedEntitlementEmails {
@@ -43,21 +44,12 @@ type EntitlementInputMethod = 'csv' | 'manual';
   styleUrl: './exclusive-entitlement-dialog.component.scss'
 })
 export class ExclusiveEntitlementDialogComponent implements OnInit, AfterViewInit, OnDestroy {
-  @Input({ required: true }) exam!: ExclusiveExamSummary;
+  @Input({ required: true }) resource!: ExclusiveEntitlementResource;
   @Output() close = new EventEmitter<void>();
   @Output() granted = new EventEmitter<number>();
 
   @ViewChild('csvFileInput') csvFileInput?: ElementRef<HTMLInputElement>;
   @ViewChild('manualEmailsInput') manualEmailsInput?: ElementRef<HTMLTextAreaElement>;
-
-  readonly resourceTypes: ExclusiveEntitlementRequest['resourceType'][] = ['EXCLUSIVE_EXAM'];
-  readonly transactionPrefixes: ExclusiveEntitlementRequest['transactionPrefix'][] = [
-    'ADMIN_GRANTED_EXCLUSIVE_EXAM'
-  ];
-
-  selectedResourceType: ExclusiveEntitlementRequest['resourceType'] = 'EXCLUSIVE_EXAM';
-  selectedTransactionPrefix: ExclusiveEntitlementRequest['transactionPrefix'] =
-    'ADMIN_GRANTED_EXCLUSIVE_EXAM';
 
   selectedFile: File | null = null;
   inputMethod: EntitlementInputMethod = 'csv';
@@ -100,9 +92,17 @@ export class ExclusiveEntitlementDialogComponent implements OnInit, AfterViewIni
     this.restorePageState();
   }
 
+  get resourceLabel(): 'PDF' | 'exam' {
+    return this.resource.type === 'EXCLUSIVE_PDF' ? 'PDF' : 'exam';
+  }
+
+  get transactionPrefix(): ExclusiveEntitlementRequest['transactionPrefix'] {
+    return `ADMIN_GRANTED_${this.resource.type}`;
+  }
+
   get canConfirm(): boolean {
     return Boolean(
-      this.exam?.examId &&
+      this.resource.id &&
       this.emails.length > 0 &&
       this.invalidEmails.length === 0 &&
       !this.fileError &&
@@ -118,7 +118,7 @@ export class ExclusiveEntitlementDialogComponent implements OnInit, AfterViewIni
   }
 
   get failedEmailsCsvFilename(): string {
-    const safeResourceId = this.exam.examId.replace(/[\/\\?%*:|"<>]/g, '_');
+    const safeResourceId = this.resource.id.replace(/[\/\\?%*:|"<>]/g, '_');
     return `failed_${safeResourceId}.csv`;
   }
 
@@ -278,15 +278,15 @@ export class ExclusiveEntitlementDialogComponent implements OnInit, AfterViewIni
     const attemptedEmails = [...this.emails];
     const payload: ExclusiveEntitlementRequest = {
       emails: attemptedEmails,
-      resourceId: this.exam.examId,
-      resourceType: this.selectedResourceType,
-      transactionPrefix: this.selectedTransactionPrefix
+      resourceId: this.resource.id,
+      resourceType: this.resource.type,
+      transactionPrefix: this.transactionPrefix
     };
 
     this.isGranting = true;
     this.submitError = '';
 
-    this.communicationService.grantExclusiveExamEntitlements(payload).subscribe({
+    this.communicationService.grantExclusiveEntitlements(payload).subscribe({
       next: (failedEntitlements) => {
         if (Array.isArray(failedEntitlements) && failedEntitlements.length > 0) {
           this.handlePartialFailure(failedEntitlements, attemptedEmails);
@@ -302,7 +302,7 @@ export class ExclusiveEntitlementDialogComponent implements OnInit, AfterViewIni
         this.close.emit();
       },
       error: (error: HttpErrorResponse) => {
-        if (error.status === 503 && Array.isArray(error.error) && error.error.length > 0) {
+        if ((error.status === 503 || error.status === 409) && Array.isArray(error.error) && error.error.length > 0) {
           this.handlePartialFailure(error.error as UserEntitlement[], attemptedEmails);
           return;
         }

@@ -1,15 +1,33 @@
-import { Component, OnInit, ViewChild } from '@angular/core';
+import { Component, DestroyRef, OnInit, ViewChild, inject } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { CommunicationService } from '../../service/communication/communication.service';
 import { FormsModule } from '@angular/forms';
 import { CommonModule } from '@angular/common';
 import { RouterLink, ActivatedRoute } from '@angular/router';
 import { ConfirmDialogComponent } from '../confirm-dialog/confirm-dialog.component';
 import { NotificationBannerComponent } from '../notification-banner/notification-banner.component';
+import { Subscription } from 'rxjs';
+import {
+  ExclusiveEntitlementDialogComponent,
+  ExclusiveEntitlementResource
+} from '../exclusive-entitlement-dialog/exclusive-entitlement-dialog.component';
+import { PDF_TYPE_OPTIONS, PdfType, resolvePdfType } from './pdf-types';
+
+interface PdfSummary {
+  pdfId: string;
+  title: string;
+  examType?: PdfType;
+  createdDate?: number;
+  fileUrl?: string | null;
+}
 
 @Component({
   selector: 'ga-file-management',
   standalone: true,
-  imports: [ FormsModule, CommonModule, RouterLink, ConfirmDialogComponent, NotificationBannerComponent ],
+  imports: [
+    FormsModule, CommonModule, RouterLink, ConfirmDialogComponent, NotificationBannerComponent,
+    ExclusiveEntitlementDialogComponent
+  ],
   providers: [ CommunicationService ],
   templateUrl: './file-management.component.html',
   styleUrl: './file-management.component.scss'
@@ -17,17 +35,15 @@ import { NotificationBannerComponent } from '../notification-banner/notification
 export class FileManagementComponent implements OnInit {
   @ViewChild(NotificationBannerComponent) banner!: NotificationBannerComponent;
 
-  examTypes: string[] = ['FREE', 'FOREST_BHARTI', 'POLICE_BHARTI'];
-  selectedExamType: string = 'FREE'; 
+  readonly pdfTypes = PDF_TYPE_OPTIONS;
+  selectedExamType: PdfType = 'FREE';
 
-  examTypeTranslations: { [key: string]: string } = {
-    'FREE': 'मोफत चाचणी',
-    'FOREST_BHARTI': 'वनरक्षक भरती',
-    'POLICE_BHARTI': 'पोलीस भरती'
-  };
-
-  pdfData: any[] = [];
+  pdfData: PdfSummary[] = [];
   isLoading: boolean = false;
+  selectedPdfForEntitlement: ExclusiveEntitlementResource | null = null;
+
+  private readonly destroyRef = inject(DestroyRef);
+  private pdfListRequest?: Subscription;
 
   // --- Pagination State Architecture ---
   currentCursor: string | null = null;
@@ -40,17 +56,14 @@ export class FileManagementComponent implements OnInit {
   ) { }
 
   ngOnInit() {
-    this.route.queryParams.subscribe(params => {
-      const typeParam = params['type'];
-      
-      if (typeParam && this.examTypes.includes(typeParam)) {
-        this.selectedExamType = typeParam; 
-      } else {
-        this.selectedExamType = 'FREE';    
-      }
-
+    this.route.queryParamMap.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(params => {
+      this.selectedExamType = resolvePdfType(params.get('type'));
       this.resetPaginationAndLoad();
     });
+  }
+
+  get selectedPdfTypeLabel(): string {
+    return this.pdfTypes.find(type => type.value === this.selectedExamType)?.label ?? this.selectedExamType;
   }
 
   // Triggered when dropdown changes
@@ -60,29 +73,31 @@ export class FileManagementComponent implements OnInit {
 
   // Resets all tokens before loading a fresh category
   resetPaginationAndLoad() {
+    this.pdfData = [];
     this.cursorHistory = [];
     this.currentCursor = null;
     this.nextCursor = null;
     this.loadPdfs(this.selectedExamType);
   }
 
-  loadPdfs(type: string, cursor?: string | null) {
+  loadPdfs(type: PdfType, cursor?: string | null) {
+    this.pdfListRequest?.unsubscribe();
     this.isLoading = true;
-    this.communicationService.getAllPdfs(type, cursor || undefined).subscribe({
-      next: (response) => {
-        this.pdfData = response?.items || response || [];
-        
-        // Capture the token for the next page
-        this.nextCursor = response?.lastEvaluatedKey || null;
-        this.currentCursor = cursor || null;
-        
-        this.isLoading = false;
-      },
-      error: (error) => {
-        console.error('Error fetching PDF data:', error);
-        this.isLoading = false;
-      }
-    });
+    this.pdfListRequest = this.communicationService.getAllPdfs(type, cursor || undefined)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (response) => {
+          this.pdfData = response?.items || response || [];
+          this.nextCursor = response?.lastEvaluatedKey || null;
+          this.currentCursor = cursor || null;
+          this.isLoading = false;
+        },
+        error: (error) => {
+          console.error('Error fetching PDF data:', error);
+          this.isLoading = false;
+          this.banner.showError('Failed to load PDFs. Please try again.', 4000);
+        }
+      });
   }
 
   // --- Pagination Triggers ---
@@ -106,9 +121,50 @@ export class FileManagementComponent implements OnInit {
     return this.pdfData && this.pdfData.length > 0;
   }
 
+  isExclusivePdf(pdf: PdfSummary): boolean {
+    // Older list responses omit examType; the selected list is already scoped by type.
+    return this.selectedExamType === 'EXCLUSIVE_PDF' && (!pdf.examType || pdf.examType === 'EXCLUSIVE_PDF');
+  }
+
+  openEntitlementDialog(pdf: PdfSummary): void {
+    if (pdf.pdfId && this.isExclusivePdf(pdf)) {
+      this.selectedPdfForEntitlement = { id: pdf.pdfId, title: pdf.title, type: 'EXCLUSIVE_PDF' };
+    }
+  }
+
+  previewExclusivePdf(pdf: PdfSummary): void {
+    if (!pdf.pdfId || !this.isExclusivePdf(pdf)) {
+      return;
+    }
+
+    // Open during the click so the signed preview is not blocked as a popup.
+    const preview = window.open('about:blank', '_blank');
+    if (!preview) {
+      this.banner.showError('Allow pop-ups to preview this PDF.', 4000);
+      return;
+    }
+    preview.opener = null;
+
+    const showPreviewError = () => {
+      preview.close();
+      this.banner.showError('Could not open the PDF preview. Please try again.', 4000);
+    };
+    this.communicationService.getExclusivePdfAccess(pdf.pdfId).subscribe({
+      next: (response) => {
+        const url = response?.url;
+        if (typeof url !== 'string' || !url.startsWith('https://')) {
+          showPreviewError();
+        } else if (!preview.closed) {
+          preview.location.replace(url);
+        }
+      },
+      error: showPreviewError
+    });
+  }
+
   // --- Delete Confirmation Dialog State ---
   showConfirmDialog = false;
-  pdfToDelete: any = null;
+  pdfToDelete: Pick<PdfSummary, 'pdfId' | 'title'> | null = null;
 
   deletePdf(pdfId: string): void {
     if (!pdfId) {

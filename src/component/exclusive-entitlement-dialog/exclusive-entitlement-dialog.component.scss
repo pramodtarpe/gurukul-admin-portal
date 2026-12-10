@@ -121,7 +121,7 @@ $border: #e2e8f0;
   overflow-y: auto;
 }
 
-.exam-reference {
+.resource-reference {
   display: flex;
   align-items: center;
   gap: 0.65rem;
@@ -166,7 +166,7 @@ $border: #e2e8f0;
     font-weight: 700;
   }
 
-  select,
+  input[readonly],
   .csv-file-input,
   .manual-email-textarea {
     width: 100%;

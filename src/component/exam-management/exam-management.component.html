@@ -104,7 +104,8 @@
       [examTitle]="selectedExamForAttempts.title" (close)="closeAttemptsModal()">
     </ga-user-attempts>
 
-    <ga-exclusive-entitlement-dialog *ngIf="selectedExamForEntitlement" [exam]="selectedExamForEntitlement"
+    <ga-exclusive-entitlement-dialog *ngIf="selectedExamForEntitlement"
+      [resource]="{ id: selectedExamForEntitlement.examId, title: selectedExamForEntitlement.title, type: 'EXCLUSIVE_EXAM' }"
       (close)="closeEntitlementDialog()">
     </ga-exclusive-entitlement-dialog>
 

@@ -3,11 +3,13 @@ import { HttpClient, HttpBackend } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { environment } from '../../environments/environment';
 
+export type ExclusiveResourceType = 'EXCLUSIVE_EXAM' | 'EXCLUSIVE_PDF';
+
 export interface ExclusiveEntitlementRequest {
   emails: string[];
   resourceId: string;
-  resourceType: 'EXCLUSIVE_EXAM';
-  transactionPrefix: 'ADMIN_GRANTED_EXCLUSIVE_EXAM';
+  resourceType: ExclusiveResourceType;
+  transactionPrefix: `ADMIN_GRANTED_${ExclusiveResourceType}`;
 }
 
 export interface UserEntitlement {
@@ -73,7 +75,7 @@ export class CommunicationService {
     return this.http.delete<any>(apiUrl);
   }
 
-  grantExclusiveExamEntitlements(payload: ExclusiveEntitlementRequest): Observable<UserEntitlement[] | null> {
+  grantExclusiveEntitlements(payload: ExclusiveEntitlementRequest): Observable<UserEntitlement[] | null> {
     const apiUrl = `${environment.apiBase}/api/admin/exclusive/grant-entitlement`;
     return this.http.post<UserEntitlement[] | null>(apiUrl, payload);
   }
@@ -103,6 +105,11 @@ export class CommunicationService {
       apiUrl += `?cursor=${encodeURIComponent(cursor)}`;
     }
     return this.http.get<any>(apiUrl);
+  }
+
+  getExclusivePdfAccess(pdfId: string): Observable<{ url: string }> {
+    const apiUrl = `${environment.apiBase}/api/admin/pdf/${encodeURIComponent(pdfId)}/access`;
+    return this.http.get<{ url: string }>(apiUrl);
   }
 
   deletePdf(pdfId: string): Observable<any> {

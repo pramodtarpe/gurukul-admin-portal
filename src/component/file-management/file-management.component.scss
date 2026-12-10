@@ -191,6 +191,7 @@ $bg-card: #ffffff;
     display: flex;
     flex-direction: column;
     gap: 0.35rem;
+    min-width: 0;
 
     .pdf-title {
       font-weight: 600;
@@ -230,7 +231,31 @@ $bg-card: #ffffff;
     flex-shrink: 0;
   }
 
-  a.view-pdf-btn {
+  .add-entitlement-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    height: 42px;
+    padding: 0 0.8rem;
+    white-space: nowrap;
+    background-color: #ecfdf5;
+    border: 1px solid #a7f3d0;
+    border-radius: 10px;
+    color: #047857;
+    cursor: pointer;
+
+    i {
+      font-size: 1.25rem;
+    }
+
+    &:hover {
+      background-color: #d1fae5;
+      border-color: #6ee7b7;
+      color: #065f46;
+    }
+  }
+
+  .view-pdf-btn {
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -238,7 +263,9 @@ $bg-card: #ffffff;
     height: 42px;
     background-color: $primary-color;
     color: white;
+    border: 0;
     border-radius: 10px;
+    cursor: pointer;
     text-decoration: none;
     transition: all 0.2s ease;
 
@@ -438,5 +465,10 @@ $bg-card: #ffffff;
 
   .pdf-list-item {
     padding: 1rem;
+    flex-wrap: wrap;
+
+    .pdf-controls {
+      margin-left: auto;
+    }
   }
 }
