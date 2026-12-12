@@ -14,6 +14,13 @@
       </select>
     </div>
 
+    <div class="form-group" *ngIf="selectedExamType !== 'EXCLUSIVE_PDF'">
+      <label for="upload-price-tier">Price</label>
+      <select id="upload-price-tier" [(ngModel)]="priceInPaise" [disabled]="isUploading">
+        <option *ngFor="let tier of priceTiers" [ngValue]="tier.priceInPaise">{{ tier.label }}</option>
+      </select>
+    </div>
+
     <div class="form-group">
       <label>PDF Title</label>
       <input type="text" [(ngModel)]="pdfTitle" placeholder="e.g. महाराष्ट्र पोलीस भरती २०२६" [disabled]="isUploading" />

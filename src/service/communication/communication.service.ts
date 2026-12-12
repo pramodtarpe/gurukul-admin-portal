@@ -145,7 +145,7 @@ export class CommunicationService {
   }
 
   // S3 UPLOAD STEP 3: Confirm the Upload
-  confirmPdfUpload(payload: { title: string, examType: string, fileKey: string }): Observable<any> {
+  confirmPdfUpload(payload: { title: string, examType: string, fileKey: string, priceInPaise?: number }): Observable<any> {
     return this.http.post<any>(`${environment.apiBase}/api/admin/pdf/confirm`, payload);
   }
 

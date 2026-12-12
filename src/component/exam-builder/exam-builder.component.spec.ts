@@ -39,6 +39,49 @@ describe('ExamBuilderComponent', () => {
     expect(component).toBeTruthy();
   });
 
+  it('defaults to Free and publishes a Tier_basic exam with a rupee price', () => {
+    const onSave = jasmine.createSpy('onSave');
+    component.save.subscribe(onSave);
+    spyOn(component, 'saveDraftToStorage').and.resolveTo();
+    component.examForm.patchValue({
+      title: 'Practice exam',
+      totalQuestions: 1,
+      timeLimitMinutes: 10,
+      examType: 'FOREST_BHARTI'
+    });
+    fixture.detectChanges();
+
+    const priceSelect: HTMLSelectElement = fixture.nativeElement.querySelector('#exam-price-tier');
+    expect(priceSelect.selectedOptions[0].text).toBe('FREE');
+    priceSelect.selectedIndex = 1;
+    priceSelect.dispatchEvent(new Event('change'));
+    component.triggerSubmit();
+
+    expect(onSave).toHaveBeenCalledOnceWith(jasmine.objectContaining({ price: 10 }));
+  });
+
+  it('shows an existing price as read-only and preserves it when saving other exam details', () => {
+    component.mode = 'edit';
+    component.initialData = {
+      examId: 'exam-1',
+      title: 'Paid exam',
+      totalQuestions: 1,
+      timeLimitMinutes: 10,
+      examType: 'POLICE_BHARTI',
+      price: 25
+    };
+    component.populateForm(component.initialData);
+    const onSave = jasmine.createSpy('onSave');
+    component.save.subscribe(onSave);
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector('#exam-price-tier')).toBeNull();
+    expect(fixture.nativeElement.querySelector('#exam-current-price').textContent).toContain('₹25.00');
+    component.examForm.patchValue({ title: 'Edited exam', price: 0 });
+    component.triggerSubmit();
+    expect(onSave).toHaveBeenCalledOnceWith(jasmine.objectContaining({ title: 'Edited exam', price: 25 }));
+  });
+
   it('renders a compact draft status bar when a draft restore banner is shown', () => {
     component.mode = 'create';
     component.showRestoreBanner = true;

@@ -12,6 +12,7 @@ import {
   ExclusiveEntitlementResource
 } from '../exclusive-entitlement-dialog/exclusive-entitlement-dialog.component';
 import { PDF_TYPE_OPTIONS, PdfType, resolvePdfType } from './pdf-types';
+import { getPriceTierLabel } from '../../app/models/price-tier';
 
 interface PdfSummary {
   pdfId: string;
@@ -19,6 +20,7 @@ interface PdfSummary {
   examType?: PdfType;
   createdDate?: number;
   fileUrl?: string | null;
+  priceInPaise?: number | null;
 }
 
 @Component({
@@ -36,6 +38,7 @@ export class FileManagementComponent implements OnInit {
   @ViewChild(NotificationBannerComponent) banner!: NotificationBannerComponent;
 
   readonly pdfTypes = PDF_TYPE_OPTIONS;
+  readonly getPriceTierLabel = getPriceTierLabel;
   selectedExamType: PdfType = 'FREE';
 
   pdfData: PdfSummary[] = [];

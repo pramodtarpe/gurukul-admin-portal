@@ -330,7 +330,8 @@
 }
 
 .input-merged-group input,
-.input-merged-group select {
+.input-merged-group select,
+.input-merged-group output {
     flex: 1;
     border: none;
     padding: 0.5rem 0.75rem;

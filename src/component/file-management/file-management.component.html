@@ -46,6 +46,9 @@
           </div>
 
           <div class="pdf-controls">
+            <span class="pdf-price" *ngIf="!isExclusivePdf(pdf)">
+              Price: <strong>{{ getPriceTierLabel(pdf.priceInPaise ?? 0) ?? ((pdf.priceInPaise ?? 0) / 100 | currency:'INR') }}</strong>
+            </span>
             <ng-container *ngIf="isExclusivePdf(pdf)">
               <button type="button" class="add-entitlement-btn" (click)="openEntitlementDialog(pdf)"
                 [attr.aria-label]="'Add entitlements for ' + pdf.title">

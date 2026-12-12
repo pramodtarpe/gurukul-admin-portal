@@ -119,6 +119,17 @@ $bg-card: #ffffff;
   }
 }
 
+.pdf-price {
+  font-size: 0.875rem;
+  color: $text-muted;
+  white-space: nowrap;
+
+  strong {
+    color: $text-main;
+    font-weight: 600;
+  }
+}
+
 // PDF List Section
 .pdf-list-container {
   min-width: 0;
@@ -227,7 +238,10 @@ $bg-card: #ffffff;
   .pdf-controls {
     display: flex;
     align-items: center;
+    justify-content: flex-end;
+    flex-wrap: wrap;
     gap: 0.5rem;
+    max-width: 100%;
     flex-shrink: 0;
   }
 

@@ -7,6 +7,7 @@ import { ConfirmDialogComponent } from '../confirm-dialog/confirm-dialog.compone
 import { switchMap } from 'rxjs';
 import 'mathlive';
 import { NotificationService } from '../../service/notification.service';
+import { getPriceTierLabel, PRICE_TIERS } from '../../app/models/price-tier';
 
 // ============================================================
 // IndexedDB Helpers - Lightweight wrapper (no external deps)
@@ -114,6 +115,7 @@ export class ExamBuilderComponent implements OnInit, OnChanges {
   @Output() cancel = new EventEmitter<void>();
 
   examForm!: FormGroup;
+  readonly priceTiers = PRICE_TIERS;
   examTypes: string[] = ['FREE', 'FOREST_BHARTI', 'POLICE_BHARTI', 'EXCLUSIVE_EXAM'];
   examTypeTranslations: { [key: string]: string } = {
     'FREE': 'मोफत',
@@ -477,6 +479,7 @@ export class ExamBuilderComponent implements OnInit, OnChanges {
       totalMarks: [{ value: null, disabled: true }, [Validators.required, Validators.min(1)]],
       timeLimitMinutes: [null, [Validators.required, Validators.min(1)]],
       examType: ['FREE', Validators.required],
+      price: this.fb.nonNullable.control(0, Validators.min(0)),
       sections: this.fb.array([])
     }, { validators: this.validateTotalQuestions });
 
@@ -484,6 +487,14 @@ export class ExamBuilderComponent implements OnInit, OnChanges {
       const normalized = typeof value === 'number' && value > 0 ? value : null;
       this.examForm.patchValue({ totalMarks: normalized }, { emitEvent: false });
     });
+  }
+
+  get currentPrice(): number {
+    return Math.max(this.initialData?.price ?? 0, 0);
+  }
+
+  get currentPriceTierLabel(): string | undefined {
+    return getPriceTierLabel(this.currentPrice * 100);
   }
 
   populateForm(data: any) {
@@ -495,7 +506,8 @@ export class ExamBuilderComponent implements OnInit, OnChanges {
       totalQuestions: data.totalQuestions,
       totalMarks: data.totalQuestions,
       timeLimitMinutes: data.timeLimitMinutes,
-      examType: data.examType || 'FREE'
+      examType: data.examType || 'FREE',
+      price: Math.max(data.price ?? 0, 0)
     });
 
     this.sections.clear();
@@ -900,8 +912,10 @@ triggerSubmit() {
         section.get('sectionTotalMarks')?.setValue(secQs, { emitEvent: false });
       });
 
-      const formValue = this.examForm.getRawValue(); 
-      
+      const formValue = this.examForm.getRawValue();
+      if (this.mode === 'edit' || formValue.examType === 'EXCLUSIVE_EXAM') {
+        formValue.price = this.initialData?.price;
+      }
       this.save.emit(formValue);
     } else {
       this.examForm.markAllAsTouched();
