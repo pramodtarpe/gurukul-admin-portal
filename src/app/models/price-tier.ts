@@ -1,6 +1,8 @@
 export const PRICE_TIERS = [
   { value: 'FREE', label: 'Free', priceInPaise: 0 },
-  { value: 'TIER_BASIC', label: 'Basic (Rs. 10)', priceInPaise: 1_000 }
+  { value: 'TIER_BASIC', label: 'Basic (Rs. 10)', priceInPaise: 1_000 },
+  { value: 'TIER_PLUS', label: 'Plus (Rs. 20)', priceInPaise: 2_000 },
+  { value: 'TIER_PRO', label: 'Pro (Rs. 30)', priceInPaise: 3_000 }
 ] as const;
 
 export type PriceTier = typeof PRICE_TIERS[number]['value'];
