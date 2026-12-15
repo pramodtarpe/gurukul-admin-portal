@@ -7,10 +7,6 @@ import { RouterLink, ActivatedRoute } from '@angular/router';
 import { ConfirmDialogComponent } from '../confirm-dialog/confirm-dialog.component';
 import { NotificationBannerComponent } from '../notification-banner/notification-banner.component';
 import { Subscription } from 'rxjs';
-import {
-  ExclusiveEntitlementDialogComponent,
-  ExclusiveEntitlementResource
-} from '../exclusive-entitlement-dialog/exclusive-entitlement-dialog.component';
 import { PDF_TYPE_OPTIONS, PdfType, resolvePdfType } from './pdf-types';
 import { getPriceTierLabel } from '../../app/models/price-tier';
 
@@ -21,14 +17,14 @@ interface PdfSummary {
   createdDate?: number;
   fileUrl?: string | null;
   priceInPaise?: number | null;
+  priceTier?: string | null;
 }
 
 @Component({
   selector: 'ga-file-management',
   standalone: true,
   imports: [
-    FormsModule, CommonModule, RouterLink, ConfirmDialogComponent, NotificationBannerComponent,
-    ExclusiveEntitlementDialogComponent
+    FormsModule, CommonModule, RouterLink, ConfirmDialogComponent, NotificationBannerComponent
   ],
   providers: [ CommunicationService ],
   templateUrl: './file-management.component.html',
@@ -43,7 +39,6 @@ export class FileManagementComponent implements OnInit {
 
   pdfData: PdfSummary[] = [];
   isLoading: boolean = false;
-  selectedPdfForEntitlement: ExclusiveEntitlementResource | null = null;
 
   private readonly destroyRef = inject(DestroyRef);
   private pdfListRequest?: Subscription;
@@ -122,47 +117,6 @@ export class FileManagementComponent implements OnInit {
 
   hasPdfs(): boolean {
     return this.pdfData && this.pdfData.length > 0;
-  }
-
-  isExclusivePdf(pdf: PdfSummary): boolean {
-    // Older list responses omit examType; the selected list is already scoped by type.
-    return this.selectedExamType === 'EXCLUSIVE_PDF' && (!pdf.examType || pdf.examType === 'EXCLUSIVE_PDF');
-  }
-
-  openEntitlementDialog(pdf: PdfSummary): void {
-    if (pdf.pdfId && this.isExclusivePdf(pdf)) {
-      this.selectedPdfForEntitlement = { id: pdf.pdfId, title: pdf.title, type: 'EXCLUSIVE_PDF' };
-    }
-  }
-
-  previewExclusivePdf(pdf: PdfSummary): void {
-    if (!pdf.pdfId || !this.isExclusivePdf(pdf)) {
-      return;
-    }
-
-    // Open during the click so the signed preview is not blocked as a popup.
-    const preview = window.open('about:blank', '_blank');
-    if (!preview) {
-      this.banner.showError('Allow pop-ups to preview this PDF.', 4000);
-      return;
-    }
-    preview.opener = null;
-
-    const showPreviewError = () => {
-      preview.close();
-      this.banner.showError('Could not open the PDF preview. Please try again.', 4000);
-    };
-    this.communicationService.getExclusivePdfAccess(pdf.pdfId).subscribe({
-      next: (response) => {
-        const url = response?.url;
-        if (typeof url !== 'string' || !url.startsWith('https://')) {
-          showPreviewError();
-        } else if (!preview.closed) {
-          preview.location.replace(url);
-        }
-      },
-      error: showPreviewError
-    });
   }
 
   // --- Delete Confirmation Dialog State ---

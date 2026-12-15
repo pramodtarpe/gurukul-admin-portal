@@ -7,7 +7,7 @@ import { ConfirmDialogComponent } from '../confirm-dialog/confirm-dialog.compone
 import { switchMap } from 'rxjs';
 import 'mathlive';
 import { NotificationService } from '../../service/notification.service';
-import { getPriceTierLabel, PRICE_TIERS } from '../../app/models/price-tier';
+import { getPriceTierLabel, PRICE_TIERS, PriceTier, resolvePriceTier } from '../../app/models/price-tier';
 
 // ============================================================
 // IndexedDB Helpers - Lightweight wrapper (no external deps)
@@ -116,12 +116,11 @@ export class ExamBuilderComponent implements OnInit, OnChanges {
 
   examForm!: FormGroup;
   readonly priceTiers = PRICE_TIERS;
-  examTypes: string[] = ['FREE', 'FOREST_BHARTI', 'POLICE_BHARTI', 'EXCLUSIVE_EXAM'];
+  examTypes: string[] = ['FREE', 'FOREST_BHARTI', 'POLICE_BHARTI'];
   examTypeTranslations: { [key: string]: string } = {
     'FREE': 'मोफत',
     'FOREST_BHARTI': 'वनरक्षक भरती',
     'POLICE_BHARTI': 'पोलीस भरती',
-    'EXCLUSIVE_EXAM': 'विशेष परीक्षा'
   };
 
   activeSectionIndex: number = 0;
@@ -272,7 +271,11 @@ export class ExamBuilderComponent implements OnInit, OnChanges {
         if (!record || !record.formValue?.title) continue;
 
         const { sections: _, ...restFormValue } = record.formValue || {};
-        this.examForm.patchValue(restFormValue);
+        this.examForm.patchValue({
+          ...restFormValue,
+          examType: this.examTypes.includes(restFormValue.examType) ? restFormValue.examType : '',
+          priceTier: resolvePriceTier(restFormValue.priceTier, (restFormValue.price ?? 0) * 100)
+        });
 
         this.sections.clear();
 
@@ -479,7 +482,7 @@ export class ExamBuilderComponent implements OnInit, OnChanges {
       totalMarks: [{ value: null, disabled: true }, [Validators.required, Validators.min(1)]],
       timeLimitMinutes: [null, [Validators.required, Validators.min(1)]],
       examType: ['FREE', Validators.required],
-      price: this.fb.nonNullable.control(0, Validators.min(0)),
+      priceTier: this.fb.nonNullable.control<PriceTier>('FREE', Validators.required),
       sections: this.fb.array([])
     }, { validators: this.validateTotalQuestions });
 
@@ -489,12 +492,8 @@ export class ExamBuilderComponent implements OnInit, OnChanges {
     });
   }
 
-  get currentPrice(): number {
-    return Math.max(this.initialData?.price ?? 0, 0);
-  }
-
-  get currentPriceTierLabel(): string | undefined {
-    return getPriceTierLabel(this.currentPrice * 100);
+  get currentPriceTierLabel(): string {
+    return getPriceTierLabel(this.initialData?.priceTier, (this.initialData?.price ?? 0) * 100);
   }
 
   populateForm(data: any) {
@@ -507,7 +506,7 @@ export class ExamBuilderComponent implements OnInit, OnChanges {
       totalMarks: data.totalQuestions,
       timeLimitMinutes: data.timeLimitMinutes,
       examType: data.examType || 'FREE',
-      price: Math.max(data.price ?? 0, 0)
+      priceTier: resolvePriceTier(data.priceTier, (data.price ?? 0) * 100)
     });
 
     this.sections.clear();
@@ -913,8 +912,8 @@ triggerSubmit() {
       });
 
       const formValue = this.examForm.getRawValue();
-      if (this.mode === 'edit' || formValue.examType === 'EXCLUSIVE_EXAM') {
-        formValue.price = this.initialData?.price;
+      if (this.mode === 'edit') {
+        delete formValue.priceTier;
       }
       this.save.emit(formValue);
     } else {

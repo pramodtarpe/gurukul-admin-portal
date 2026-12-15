@@ -6,7 +6,7 @@ import { FormsModule } from '@angular/forms';
 import { CommonModule } from '@angular/common';
 import { NotificationBannerComponent } from '../notification-banner/notification-banner.component';
 import { PDF_TYPE_OPTIONS, PdfType, resolvePdfType } from '../file-management/pdf-types';
-import { PRICE_TIERS } from '../../app/models/price-tier';
+import { PRICE_TIERS, PriceTier } from '../../app/models/price-tier';
 
 @Component({
   selector: 'ga-upload-file',
@@ -22,7 +22,7 @@ export class UploadFileComponent implements OnInit {
   readonly pdfTypes = PDF_TYPE_OPTIONS;
   readonly priceTiers = PRICE_TIERS;
   selectedExamType: PdfType = 'FREE';
-  priceInPaise = 0;
+  priceTier: PriceTier = 'FREE';
   pdfTitle: string = '';
   isUploading: boolean = false;
 
@@ -50,7 +50,7 @@ export class UploadFileComponent implements OnInit {
     const file = this.selectedFile;
     const title = this.pdfTitle;
     const examType = this.selectedExamType;
-    const priceInPaise = examType === 'EXCLUSIVE_PDF' ? undefined : this.priceInPaise;
+    const priceTier = this.priceTier;
     if (!file || !title) {
       this.banner.showError('Please fill all required fields and select a file.', 3000);
       return;
@@ -80,7 +80,7 @@ export class UploadFileComponent implements OnInit {
             title,
             examType,
             fileKey: currentFileKey,
-            priceInPaise
+            priceTier
           };
           return this.communicationService.confirmPdfUpload(confirmPayload);
         })

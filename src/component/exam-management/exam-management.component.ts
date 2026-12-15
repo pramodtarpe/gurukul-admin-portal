@@ -6,7 +6,6 @@ import { RouterLink, ActivatedRoute, Router } from '@angular/router';
 import { ConfirmDialogComponent } from '../confirm-dialog/confirm-dialog.component';
 import { NotificationService } from '../../service/notification.service';
 import { UserAttemptsComponent } from '../user-attempts/user-attempts.component';
-import { ExclusiveEntitlementDialogComponent } from '../exclusive-entitlement-dialog/exclusive-entitlement-dialog.component';
 
 @Component({
   selector: 'ga-exam-management',
@@ -16,22 +15,20 @@ import { ExclusiveEntitlementDialogComponent } from '../exclusive-entitlement-di
     CommonModule,
     RouterLink,
     ConfirmDialogComponent,
-    UserAttemptsComponent,
-    ExclusiveEntitlementDialogComponent
+    UserAttemptsComponent
   ],
   providers: [CommunicationService],
   templateUrl: './exam-management.component.html',
   styleUrl: './exam-management.component.scss'
 })
 export class ExamManagementComponent implements OnInit {
-  examTypes: string[] = ['FREE', 'FOREST_BHARTI', 'POLICE_BHARTI', 'EXCLUSIVE_EXAM'];
+  examTypes: string[] = ['FREE', 'FOREST_BHARTI', 'POLICE_BHARTI'];
   selectedExamType: string = 'FREE';
 
   examTypeTranslations: { [key: string]: string } = {
     'FREE': 'मोफत चाचणी',
     'FOREST_BHARTI': 'वनरक्षक भरती',
     'POLICE_BHARTI': 'पोलीस भरती',
-    'EXCLUSIVE_EXAM': 'विशेष परीक्षा'
   };
 
   examData: any[] = [];
@@ -44,7 +41,6 @@ export class ExamManagementComponent implements OnInit {
   showAttemptsModal = false;
   selectedExamForAttempts: any = null;
   isOpeningAttemptsFor: string | null = null;
-  selectedExamForEntitlement: { examId: string; title: string } | null = null;
   hasDraft: boolean = false;
   showDraftWarningDialog: boolean = false;
 
@@ -170,18 +166,6 @@ export class ExamManagementComponent implements OnInit {
   closeAttemptsModal(): void {
     this.showAttemptsModal = false;
     this.selectedExamForAttempts = null;
-  }
-
-  openEntitlementDialog(exam: any): void {
-    if (this.selectedExamType !== 'EXCLUSIVE_EXAM' || exam?.examType !== 'EXCLUSIVE_EXAM') {
-      return;
-    }
-
-    this.selectedExamForEntitlement = exam;
-  }
-
-  closeEntitlementDialog(): void {
-    this.selectedExamForEntitlement = null;
   }
 
   deleteExam(exam: any): void {

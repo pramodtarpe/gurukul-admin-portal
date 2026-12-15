@@ -14,10 +14,10 @@
       </select>
     </div>
 
-    <div class="form-group" *ngIf="selectedExamType !== 'EXCLUSIVE_PDF'">
+    <div class="form-group">
       <label for="upload-price-tier">Price</label>
-      <select id="upload-price-tier" [(ngModel)]="priceInPaise" [disabled]="isUploading">
-        <option *ngFor="let tier of priceTiers" [ngValue]="tier.priceInPaise">{{ tier.label }}</option>
+      <select id="upload-price-tier" [(ngModel)]="priceTier" [disabled]="isUploading">
+        <option *ngFor="let tier of priceTiers" [ngValue]="tier.value">{{ tier.label }}</option>
       </select>
     </div>
 

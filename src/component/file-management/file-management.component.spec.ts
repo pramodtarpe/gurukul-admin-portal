@@ -15,7 +15,7 @@ describe('FileManagementComponent', () => {
         { pdfId: 'pdf-1', title: 'Legacy PDF', examType: 'FOREST_BHARTI' },
         { pdfId: 'pdf-2', title: 'Free PDF', examType: 'FOREST_BHARTI', priceInPaise: 0 },
         { pdfId: 'pdf-3', title: 'Tier PDF', examType: 'FOREST_BHARTI', priceInPaise: 1000 },
-        { pdfId: 'pdf-4', title: 'Custom Price PDF', examType: 'FOREST_BHARTI', priceInPaise: 1250 }
+        { pdfId: 'pdf-4', title: 'Legacy Paid PDF', examType: 'FOREST_BHARTI', priceInPaise: 1250 }
       ]
     }));
 
@@ -38,7 +38,7 @@ describe('FileManagementComponent', () => {
   it('displays the stored PDF price without offering an edit action', () => {
     const prices: NodeListOf<HTMLElement> = fixture.nativeElement.querySelectorAll('.pdf-price strong');
     expect(Array.from(prices, price => price.textContent?.trim())).toEqual([
-      'FREE', 'FREE', 'Tier_basic', '₹12.50'
+      'Free', 'Free', 'Basic (Rs. 10)', 'Basic (Rs. 10)'
     ]);
     expect(fixture.nativeElement.querySelector('.pdf-list-wrapper select, .pdf-list-wrapper .save-price-btn')).toBeNull();
   });

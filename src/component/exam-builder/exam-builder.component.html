@@ -82,15 +82,15 @@
                         <option *ngFor="let type of examTypes" [value]="type">{{ examTypeTranslations[type] }}</option>
                     </select>
                 </div>
-                <div class="input-merged-group" *ngIf="examForm.get('examType')?.value !== 'EXCLUSIVE_EXAM'">
+                <div class="input-merged-group">
                     @if (mode === 'create') {
                         <label for="exam-price-tier">Price:</label>
-                        <select id="exam-price-tier" formControlName="price">
-                            <option *ngFor="let tier of priceTiers" [ngValue]="tier.priceInPaise / 100">{{ tier.label }}</option>
+                        <select id="exam-price-tier" formControlName="priceTier">
+                            <option *ngFor="let tier of priceTiers" [ngValue]="tier.value">{{ tier.label }}</option>
                         </select>
                     } @else {
                         <label for="exam-current-price">Price:</label>
-                        <output id="exam-current-price">{{ currentPriceTierLabel ?? (currentPrice | currency:'INR') }}</output>
+                        <output id="exam-current-price">{{ currentPriceTierLabel }}</output>
                     }
                 </div>
                 <div class="input-merged-group">

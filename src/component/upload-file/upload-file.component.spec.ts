@@ -33,10 +33,10 @@ describe('UploadFileComponent', () => {
     fixture.detectChanges();
   });
 
-  it('sends the selected Tier_basic price in paise when confirming the upload', async () => {
+  it('sends the selected TIER_BASIC tier when confirming the upload', async () => {
     await fixture.whenStable();
     const priceSelect: HTMLSelectElement = fixture.nativeElement.querySelector('#upload-price-tier');
-    expect(priceSelect.selectedOptions[0].text).toBe('FREE');
+    expect(priceSelect.selectedOptions[0].text).toBe('Free');
     priceSelect.selectedIndex = 1;
     priceSelect.dispatchEvent(new Event('change'));
     component.pdfTitle = 'Practice PDF';
@@ -48,7 +48,7 @@ describe('UploadFileComponent', () => {
       title: 'Practice PDF',
       examType: 'FOREST_BHARTI',
       fileKey: 'pdf-key',
-      priceInPaise: 1000
+      priceTier: 'TIER_BASIC'
     });
   });
 });

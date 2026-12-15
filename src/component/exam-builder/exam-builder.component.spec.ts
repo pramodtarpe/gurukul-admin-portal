@@ -39,7 +39,7 @@ describe('ExamBuilderComponent', () => {
     expect(component).toBeTruthy();
   });
 
-  it('defaults to Free and publishes a Tier_basic exam with a rupee price', () => {
+  it('defaults to Free and publishes a TIER_BASIC exam', () => {
     const onSave = jasmine.createSpy('onSave');
     component.save.subscribe(onSave);
     spyOn(component, 'saveDraftToStorage').and.resolveTo();
@@ -52,12 +52,12 @@ describe('ExamBuilderComponent', () => {
     fixture.detectChanges();
 
     const priceSelect: HTMLSelectElement = fixture.nativeElement.querySelector('#exam-price-tier');
-    expect(priceSelect.selectedOptions[0].text).toBe('FREE');
+    expect(priceSelect.selectedOptions[0].text).toBe('Free');
     priceSelect.selectedIndex = 1;
     priceSelect.dispatchEvent(new Event('change'));
     component.triggerSubmit();
 
-    expect(onSave).toHaveBeenCalledOnceWith(jasmine.objectContaining({ price: 10 }));
+    expect(onSave).toHaveBeenCalledOnceWith(jasmine.objectContaining({ priceTier: 'TIER_BASIC' }));
   });
 
   it('shows an existing price as read-only and preserves it when saving other exam details', () => {
@@ -68,7 +68,7 @@ describe('ExamBuilderComponent', () => {
       totalQuestions: 1,
       timeLimitMinutes: 10,
       examType: 'POLICE_BHARTI',
-      price: 25
+      priceTier: 'TIER_BASIC'
     };
     component.populateForm(component.initialData);
     const onSave = jasmine.createSpy('onSave');
@@ -76,10 +76,11 @@ describe('ExamBuilderComponent', () => {
     fixture.detectChanges();
 
     expect(fixture.nativeElement.querySelector('#exam-price-tier')).toBeNull();
-    expect(fixture.nativeElement.querySelector('#exam-current-price').textContent).toContain('₹25.00');
-    component.examForm.patchValue({ title: 'Edited exam', price: 0 });
+    expect(fixture.nativeElement.querySelector('#exam-current-price').textContent).toContain('Basic (Rs. 10)');
+    component.examForm.patchValue({ title: 'Edited exam', priceTier: 'FREE' });
     component.triggerSubmit();
-    expect(onSave).toHaveBeenCalledOnceWith(jasmine.objectContaining({ title: 'Edited exam', price: 25 }));
+    expect(onSave).toHaveBeenCalledOnceWith(jasmine.objectContaining({ title: 'Edited exam' }));
+    expect(onSave.calls.mostRecent().args[0].priceTier).toBeUndefined();
   });
 
   it('renders a compact draft status bar when a draft restore banner is shown', () => {

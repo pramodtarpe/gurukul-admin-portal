@@ -2,23 +2,7 @@ import { Injectable, inject } from '@angular/core';
 import { HttpClient, HttpBackend } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { environment } from '../../environments/environment';
-
-export type ExclusiveResourceType = 'EXCLUSIVE_EXAM' | 'EXCLUSIVE_PDF';
-
-export interface ExclusiveEntitlementRequest {
-  emails: string[];
-  resourceId: string;
-  resourceType: ExclusiveResourceType;
-  transactionPrefix: `ADMIN_GRANTED_${ExclusiveResourceType}`;
-}
-
-export interface UserEntitlement {
-  email: string;
-  resourceId: string;
-  resourceType: string;
-  transactionId: string;
-  grantedAt: number;
-}
+import type { PriceTier } from '../../app/models/price-tier';
 
 @Injectable({
   providedIn: 'root'
@@ -75,11 +59,6 @@ export class CommunicationService {
     return this.http.delete<any>(apiUrl);
   }
 
-  grantExclusiveEntitlements(payload: ExclusiveEntitlementRequest): Observable<UserEntitlement[] | null> {
-    const apiUrl = `${environment.apiBase}/api/admin/exclusive/grant-entitlement`;
-    return this.http.post<UserEntitlement[] | null>(apiUrl, payload);
-  }
-
   // --- USER MANAGEMENT APIs ---
   getAllUsers(cursor?: string): Observable<any> {
     let apiUrl = `${environment.apiBase}/api/admin/profiles`;
@@ -105,11 +84,6 @@ export class CommunicationService {
       apiUrl += `?cursor=${encodeURIComponent(cursor)}`;
     }
     return this.http.get<any>(apiUrl);
-  }
-
-  getExclusivePdfAccess(pdfId: string): Observable<{ url: string }> {
-    const apiUrl = `${environment.apiBase}/api/admin/pdf/${encodeURIComponent(pdfId)}/access`;
-    return this.http.get<{ url: string }>(apiUrl);
   }
 
   deletePdf(pdfId: string): Observable<any> {
@@ -145,7 +119,7 @@ export class CommunicationService {
   }
 
   // S3 UPLOAD STEP 3: Confirm the Upload
-  confirmPdfUpload(payload: { title: string, examType: string, fileKey: string, priceInPaise?: number }): Observable<any> {
+  confirmPdfUpload(payload: { title: string, examType: string, fileKey: string, priceTier: PriceTier }): Observable<any> {
     return this.http.post<any>(`${environment.apiBase}/api/admin/pdf/confirm`, payload);
   }
 

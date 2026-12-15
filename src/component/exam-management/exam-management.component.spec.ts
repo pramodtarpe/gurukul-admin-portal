@@ -23,7 +23,7 @@ describe('ExamManagementComponent', () => {
         provideRouter([]),
         {
           provide: ActivatedRoute,
-          useValue: { queryParams: of({ type: 'EXCLUSIVE_EXAM' }) }
+          useValue: { queryParams: of({ type: 'POLICE_BHARTI' }) }
         }
       ]
     })
@@ -43,30 +43,5 @@ describe('ExamManagementComponent', () => {
     expect(component).toBeTruthy();
   });
 
-  it('shows Add Entitlements first and opens the clicked exclusive exam', () => {
-    component.selectedExamType = 'EXCLUSIVE_EXAM';
-    component.examData = [{
-      examId: 'exclusive-exam-1',
-      title: 'Exclusive exam',
-      examType: 'EXCLUSIVE_EXAM'
-    }];
-    fixture.detectChanges();
 
-    const controls: HTMLElement = fixture.nativeElement.querySelector('.exam-controls');
-    expect(controls.firstElementChild?.classList.contains('add-entitlement-btn')).toBeTrue();
-
-    (controls.firstElementChild as HTMLButtonElement).click();
-    fixture.detectChanges();
-
-    expect(component.selectedExamForEntitlement?.examId).toBe('exclusive-exam-1');
-    expect(fixture.nativeElement.querySelector('ga-exclusive-entitlement-dialog')).toBeTruthy();
-  });
-
-  it('does not show Add Entitlements for non-exclusive exams', () => {
-    component.selectedExamType = 'FREE';
-    component.examData = [{ examId: 'free-exam-1', title: 'Free exam', examType: 'FREE' }];
-    fixture.detectChanges();
-
-    expect(fixture.nativeElement.querySelector('.add-entitlement-btn')).toBeNull();
-  });
 });

@@ -2,7 +2,6 @@ export const PDF_TYPE_OPTIONS = [
   { value: 'FREE', label: 'मोफत चाचणी', englishLabel: 'Free' },
   { value: 'FOREST_BHARTI', label: 'वनरक्षक भरती', englishLabel: 'Forest' },
   { value: 'POLICE_BHARTI', label: 'पोलीस भरती', englishLabel: 'Police' },
-  { value: 'EXCLUSIVE_PDF', label: 'विशेष PDF', englishLabel: 'Exclusive PDF' }
 ] as const;
 
 export type PdfType = typeof PDF_TYPE_OPTIONS[number]['value'];
