@@ -5,7 +5,7 @@ import { switchMap } from 'rxjs/operators';
 import { FormsModule } from '@angular/forms';
 import { CommonModule } from '@angular/common';
 import { NotificationBannerComponent } from '../notification-banner/notification-banner.component';
-import { PDF_TYPE_OPTIONS, PdfType, resolvePdfType } from '../file-management/pdf-types';
+import { CONTENT_CATEGORIES, ContentCategory, resolveContentCategory } from '../../app/models/content-category';
 import { PRICE_TIERS, PriceTier } from '../../app/models/price-tier';
 
 @Component({
@@ -19,9 +19,9 @@ export class UploadFileComponent implements OnInit {
   @ViewChild(NotificationBannerComponent) banner!: NotificationBannerComponent;
 
   selectedFile: File | null = null;
-  readonly pdfTypes = PDF_TYPE_OPTIONS;
+  readonly pdfTypes = CONTENT_CATEGORIES;
   readonly priceTiers = PRICE_TIERS;
-  selectedExamType: PdfType = 'FREE';
+  selectedExamType: ContentCategory = 'FREE';
   priceTier: PriceTier = 'FREE';
   pdfTitle: string = '';
   isUploading: boolean = false;
@@ -33,7 +33,7 @@ export class UploadFileComponent implements OnInit {
   ) {}
 
   ngOnInit(): void {
-    this.selectedExamType = resolvePdfType(this.route.snapshot.queryParamMap.get('type'));
+    this.selectedExamType = resolveContentCategory(this.route.snapshot.queryParamMap.get('type'));
   }
 
   onFileSelected(event: any) {
@@ -100,10 +100,10 @@ export class UploadFileComponent implements OnInit {
   }
 
   cancelUpload() {
-    this.goToFileList(resolvePdfType(this.route.snapshot.queryParamMap.get('type')));
+    this.goToFileList(resolveContentCategory(this.route.snapshot.queryParamMap.get('type')));
   }
 
-  private goToFileList(type: PdfType): void {
+  private goToFileList(type: ContentCategory): void {
     this.router.navigate(['/file'], { queryParams: { type: type === 'FREE' ? null : type } });
   }
 

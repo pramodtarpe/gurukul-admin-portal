@@ -1,274 +1,291 @@
-<div class="modal-overlay">
-  <div class="modal-content">
-
-    <!-- ===== MAIN ATTEMPTS LIST MODAL ===== -->
-    <div class="modal-header">
-      <div class="title-block">
-        <h3>User Attempts</h3>
-        <p class="subtitle">{{ examTitle }}</p>
-      </div>
-      <button class="close-btn" (click)="closeModal()"><i class="ph ph-x"></i></button>
+<dialog #listDialog class="modal-overlay" [class.reviewing]="selectedAttemptEmail !== null"
+  aria-labelledby="attempts-title" aria-describedby="attempts-exam"
+  (cancel)="cancelList($event)" (click)="$event.target === listDialog && closeModal()">
+  <header class="modal-header">
+    <span class="heading-icon"><i class="ph ph-users-three" aria-hidden="true"></i></span>
+    <div class="heading">
+      <h3 id="attempts-title">User attempts</h3>
+      <p id="attempts-exam" [title]="examTitle">{{ examTitle }}</p>
     </div>
+    <button type="button" class="close-btn" aria-label="Close user attempts" (click)="closeModal()" autofocus>
+      <i class="ph ph-x" aria-hidden="true"></i>
+    </button>
+  </header>
 
-    <div class="modal-body">
-      <div class="loader-wrapper" *ngIf="isLoading">
-        <div class="spinner"></div>
-        <p>Loading attempts...</p>
+  @if (!isLoading && !listFailed && attempts.length) {
+    <div class="list-toolbar">
+      <span role="status">{{ search.trim() ? visibleAttempts.length + ' of ' : '' }}{{ attempts.length }}
+        {{ attempts.length === 1 ? 'attempt' : 'attempts' }} on this page</span>
+      <label class="search">
+        <i class="ph ph-magnifying-glass" aria-hidden="true"></i>
+        <input #emailSearch type="search" placeholder="Search email on this page"
+          aria-label="Search email on this page" [value]="search" (input)="filterAttempts(emailSearch.value)">
+      </label>
+    </div>
+  }
+
+  <div #listBody class="list-body" (scroll)="hideProfile()">
+    @if (isLoading) {
+      <div class="state" role="status">
+        <i class="ph ph-circle-notch spinning" aria-hidden="true"></i>Loading attempts…
       </div>
-
-      <!-- Attempt Detail Modal Overlay -->
-      <div class="detail-modal-overlay" *ngIf="selectedAttemptEmail && attemptDetail">
-        <div class="detail-modal-content">
-
-          <div class="detail-modal-header">
-            <div>
-              <h3>{{ attemptDetail.examTitle }}</h3>
-              <p class="subtitle">Attempt by {{ selectedAttemptEmail }}</p>
-            </div>
-
-            <button class="close-attempt-btn" (click)="closeDetailModal()">
-              <span>Close Attempt</span>
-              <i class="ph ph-x"></i>
-            </button>
-          </div>
-
-          <ng-container *ngIf="!detailModalLoading">
-            <div class="attempt-metadata-card" *ngIf="attemptDetail">
-              <div class="meta-row">
-                <div class="meta-stat highlight-score">
-                  <span class="label">Score</span>
-                  <strong [style.color]="getScoreColor(attemptDetail.score, attemptDetail.totalQuestions)">
-                    {{ attemptDetail.score }}/{{ attemptDetail.totalQuestions }}
-                  </strong>
-                </div>
-                <div class="meta-stat">
-                  <i class="ph ph-tag"></i>
-                  <span>{{ attemptDetail.examType }}</span>
-                </div>
-              </div>
-              <div class="meta-row stats-grid">
-                <div class="meta-stat">
-                  <i class="ph ph-check-circle" style="color:#059669"></i>
-                  <span>{{ attemptDetail.correctCount }}</span>
-                  <small>Correct</small>
-                </div>
-                <div class="meta-stat">
-                  <i class="ph ph-x-circle" style="color:#dc2626"></i>
-                  <span>{{ attemptDetail.wrongCount }}</span>
-                  <small>Wrong</small>
-                </div>
-                <div class="meta-stat">
-                  <i class="ph ph-dash-circle" style="color:#9ca3af"></i>
-                  <span>{{ attemptDetail.unattemptedCount }}</span>
-                  <small>Unanswered</small>
-                </div>
-              </div>
-              <div class="meta-row">
-                <div class="meta-item">
-                  <i class="ph ph-clock"></i>
-                  <span>Last Attempt: {{ formatTimestamp(attemptDetail.lastAttemptDate) }}</span>
-                </div>
-              </div>
-            </div>
-
-            <div class="workspace-split-layout" *ngIf="attemptDetail.sections && attemptDetail.sections.length > 0">
-
-              <div class="workspace-sidebar-nav">
-                <h4>Exam Directory</h4>
-                <div *ngFor="let section of attemptDetail.sections; let si = index" class="sidebar-section-block">
-                  <div class="sidebar-section-header" (click)="setActiveQuestion(si, 0)">
-                    <span class="section-num">S{{ si + 1 }}:</span>
-                    <span class="section-text-title">{{ section.sectionTitle || 'Untitled Section' }}</span>
-                  </div>
-                  <div class="sidebar-questions-grid">
-                    <button type="button" *ngFor="let question of section.questions; let qi = index"
-                      [class]="getVerdictClass(question)"
-                      [class.active-node]="si === activeSectionIndex && qi === activeQuestionIndex"
-                      (click)="setActiveQuestion(si, qi)" [title]="getVerdictText(question)">
-                      {{ qi + 1 }}
-                    </button>
-                  </div>
-                </div>
-              </div>
-
-              <div class="workspace-active-panel">
-                <ng-container *ngFor="let section of attemptDetail.sections; let si = index">
-                  <ng-container *ngIf="si === activeSectionIndex">
-                    <div *ngFor="let question of section.questions; let qi = index">
-                      <div *ngIf="qi === activeQuestionIndex" class="focused-question-card">
-
-                        <div class="q-header">
-                          <div class="q-top-bar">
-                            <div class="q-top-left">
-                              <span class="q-badge">S{{ si + 1 }} - Q{{ qi + 1 }}</span>
-                              <button type="button" [class]="getVerdictClass(question)" class="verdict-btn">
-                                <i [class]="'ph ph-' + (getVerdictIcon(question))"></i>
-                                {{ getVerdictText(question) }}
-                              </button>
-                            </div>
-
-                            <div class="card-pagination-controls">
-                              <button type="button" class="control-nav-btn" [disabled]="si === 0 && qi === 0"
-                                (click)="navigateQuestion(si, qi, 'prev')">
-                                ← Previous
-                              </button>
-                              <button type="button" class="control-nav-btn"
-                                [disabled]="si === (attemptDetail.sections.length - 1) && qi === (section.questions.length - 1)"
-                                (click)="navigateQuestion(si, qi, 'next')">
-                                Next →
-                              </button>
-                            </div>
-                          </div>
-
-                          <div class="q-text">
-                            <ga-math-render [content]="sanitizeMath(question.text)"></ga-math-render>
-                          </div>
-                        </div>
-
-                        <ng-container *ngIf="getDiagramUrl(question.diagramUrl)">
-                          <div class="diagram-wrapper">
-                            <img [src]="getDiagramUrl(question.diagramUrl)" alt="Question Diagram"
-                              (error)="onDiagramImageError($event)" />
-                          </div>
-                        </ng-container>
-
-                        <div class="options-row" *ngIf="question.options?.length > 0">
-                          <div class="option-item" [class.opt-selected]="isOptionSelectedByUser(question, oi)"
-                            [class.opt-correct]="isOptionCorrect(question, oi)"
-                            *ngFor="let opt of question.options; let oi = index;">
-
-                            <span class="opt-letter">{{ getOptionLetter(oi) }}</span>
-                            <div class="opt-text">
-                              <ga-math-render [content]="sanitizeMath(opt)"></ga-math-render>
-                            </div>
-
-                            <i *ngIf="isOptionSelectedByUser(question, oi)" class="ph ph-check"
-                              style="color:#10b981"></i>
-                          </div>
-                        </div>
-
-                      </div>
-                    </div>
-                  </ng-container>
-                </ng-container>
-
-                <div class="detail-loading" *ngIf="detailModalLoading">
-                  <div class="spinner"></div>
-                  <p>Loading attempt details...</p>
-                </div>
-
-              </div>
-            </div>
-
-          </ng-container>
-
-        </div>
+    } @else if (listFailed) {
+      <div class="state" role="alert">
+        <i class="ph ph-warning-circle" aria-hidden="true"></i>
+        <strong>Couldn’t load attempts</strong>
+        <button type="button" (click)="loadAttempts(currentCursor)">Try again</button>
       </div>
-      <!-- Attempts Table -->
-      <div class="attempts-container" *ngIf="!isLoading && !selectedAttemptEmail && attempts.length > 0">
-        <table class="attempts-table">
-          <thead>
+    } @else if (!attempts.length) {
+      <div class="state" role="status">
+        <i class="ph ph-user-list" aria-hidden="true"></i>
+        <strong>{{ cursorHistory.length ? 'No attempts on this page' : 'No attempts yet' }}</strong>
+        <span>{{ cursorHistory.length ? 'Go back to the previous page.' : 'Submitted attempts will appear here.' }}</span>
+      </div>
+    } @else if (!visibleAttempts.length) {
+      <div class="state" role="status">
+        <i class="ph ph-magnifying-glass" aria-hidden="true"></i>
+        <strong>No matching emails on this page</strong>
+        <button type="button" (click)="filterAttempts('')">Clear search</button>
+      </div>
+    } @else {
+      <table class="attempts-table" aria-label="User attempts">
+        <thead>
+          <tr>
+            <th scope="col">User</th>
+            <th scope="col" class="score-col">Score</th>
+            <th scope="col" class="correct-col">Correct</th>
+            <th scope="col" class="date-col">Last attempt</th>
+            <th scope="col" class="action-col">Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (attempt of visibleAttempts; track attempt.email) {
             <tr>
-              <th>User Email</th>
-              <th>Score</th>
-              <th>Correct</th>
-              <th>Date</th>
-              <th></th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr *ngFor="let attempt of attempts">
-              <td class="email-cell" (mouseenter)="onMouseEnterEmail(attempt.email, $event)"
-                (mousemove)="onMouseMove($event)" (mouseleave)="onMouseLeaveEmail()">
-                {{ attempt.email }}
+              <td class="email-cell">
+                <button #user type="button" class="profile-trigger" [attr.aria-label]="'User profile: ' + attempt.email"
+                  [attr.aria-describedby]="hoveredEmail === attempt.email ? 'profile-preview' : null"
+                  (mouseenter)="previewProfile(attempt.email, user)" (mouseleave)="hideProfile()"
+                  (focus)="previewProfile(attempt.email, user)" (blur)="hideProfile()"
+                  (click)="previewProfile(attempt.email, user, 0)">
+                  <span class="avatar" aria-hidden="true">{{ attempt.email.charAt(0) | uppercase }}</span>
+                  <span>{{ attempt.email }}</span>
+                </button>
               </td>
-              <td class="score-cell"><strong>{{ attempt.score }}</strong></td>
-              <td>{{ attempt.correctCount }} / {{ attempt.totalQuestions }}</td>
-              <td>{{ attempt.lastAttemptDate * 1000 | date: 'medium' }}</td>
+              <td class="score-cell">
+                <span class="mobile-label">Score</span>
+                <strong>{{ attempt.score }}</strong>
+              </td>
+              <td class="correct-cell">
+                <span class="mobile-label">Correct</span>
+                <span>{{ attempt.correctCount }} / {{ attempt.totalQuestions }}</span>
+                @if (attempt.totalQuestions > 0) {
+                  <progress aria-hidden="true" [max]="attempt.totalQuestions" [value]="attempt.correctCount"></progress>
+                }
+              </td>
+              <td class="date-cell">
+                <span class="mobile-label">Last attempt</span>
+                @if (attempt.lastAttemptDate) {
+                  <span>{{ attempt.lastAttemptDate * 1000 | date:'mediumDate' }}</span>
+                  <small>{{ attempt.lastAttemptDate * 1000 | date:'mediumTime' }}</small>
+                } @else { — }
+              </td>
               <td class="action-cell">
-                <button class="view-attempts-btn" (click)="viewAttemptDetail(attempt.email)"
-                  title="View Attempt Details" [disabled]="loadingAttemptEmail === attempt.email">
-                  <ng-container *ngIf="loadingAttemptEmail !== attempt.email">
-                    <span>View Attempt</span>
-                  </ng-container>
-                  <ng-container *ngIf="loadingAttemptEmail === attempt.email">
-                    <i class="ph ph-circle-notch spinning"></i>
-                    <span>Loading...</span>
-                  </ng-container>
+                <button type="button" class="review-btn" [attr.aria-label]="'Review attempt: ' + attempt.email"
+                  (click)="viewAttemptDetail(attempt.email)">
+                  Review<i class="ph ph-caret-right" aria-hidden="true"></i>
                 </button>
               </td>
             </tr>
-          </tbody>
-        </table>
-      </div>
-
-      <!-- No Data -->
-      <div class="no-data-fallback" *ngIf="!isLoading && attempts.length === 0">
-        <i class="ph ph-users-slash"></i>
-        <p>No attempts found for this exam.</p>
-      </div>
-    </div>
-
-    <div class="modal-footer" *ngIf="attempts.length > 0 || cursorHistory.length > 0">
-      <div class="pagination-controls">
-        <button class="pagination-btn" (click)="loadPreviousPage()"
-          [disabled]="cursorHistory.length === 0 || isLoading">
-          <i class="ph ph-caret-left"></i> Previous
-        </button>
-        <button class="pagination-btn" (click)="loadNextPage()" [disabled]="!nextCursor || isLoading">
-          Next <i class="ph ph-caret-right"></i>
-        </button>
-      </div>
-    </div>
-
+          }
+        </tbody>
+      </table>
+    }
   </div>
 
-  <!-- User Profile Tooltip -->
-  <div class="user-profile-tooltip" [ngStyle]="tooltipStyle" *ngIf="hoveredEmail && !selectedAttemptEmail">
-    <div *ngIf="isProfileLoading" class="tooltip-loader">
-      <div class="mini-spinner"></div>
-      <span>Loading details...</span>
+  @if (cursorHistory.length || (!listFailed && (attempts.length || nextCursor))) {
+    <footer class="list-footer">
+      <span aria-current="page">Page {{ cursorHistory.length + 1 }}</span>
+      <nav aria-label="Attempt pages">
+        <button type="button" (click)="loadPreviousPage()" [disabled]="!cursorHistory.length || isLoading"
+          aria-label="Previous page"><i class="ph ph-caret-left" aria-hidden="true"></i>Previous</button>
+        <button type="button" (click)="loadNextPage()" [disabled]="!nextCursor || isLoading || listFailed"
+          aria-label="Next page">Next<i class="ph ph-caret-right" aria-hidden="true"></i></button>
+      </nav>
+    </footer>
+  }
+
+  @if (hoveredEmail) {
+    <div class="profile-preview" role="tooltip" id="profile-preview" [class.above]="profilePosition.above"
+      [style.--anchor-x]="profilePosition.x + 'px'" [style.top.px]="profilePosition.y">
+      @if (profileFailed) {
+        <span>Unable to load user details.</span>
+      } @else if (profile) {
+        <div class="profile-heading">
+          @if (profile.profilePictureUrl) {
+            <img [src]="profile.profilePictureUrl" (error)="profile.profilePictureUrl = null" alt="">
+          } @else {
+            <i class="ph ph-user-circle" aria-hidden="true"></i>
+          }
+          <div><strong>{{ profile.name || 'Unknown user' }}</strong>{{ profile.email || hoveredEmail }}</div>
+        </div>
+        <p><i class="ph ph-phone" aria-hidden="true"></i>{{ profile.phoneNumber || 'No phone number' }}</p>
+        @if (profile.accountCreatedDate) {
+          <p><i class="ph ph-calendar-blank" aria-hidden="true"></i>Joined {{ profile.accountCreatedDate * 1000 | date:'mediumDate' }}</p>
+        }
+      } @else {
+        <span>Loading profile…</span>
+      }
     </div>
+  }
+</dialog>
 
-    <div *ngIf="!isProfileLoading && profileCache[hoveredEmail] && !profileCache[hoveredEmail].error"
-      class="tooltip-content">
-
-      <div class="profile-header">
-        <div *ngIf="profileCache[hoveredEmail].profilePictureUrl" class="profile-avatar-container">
-          <img [src]="profileCache[hoveredEmail].profilePictureUrl" (error)="onImageError(hoveredEmail)"
-            alt="Profile Picture" class="avatar-img">
-        </div>
-
-        <div class="header-text">
-          <div class="name-wrapper">
-            <i class="ph ph-user-circle"></i>
-            <span class="profile-name">{{ profileCache[hoveredEmail].name || 'Unknown User' }}</span>
-          </div>
-
-          <div class="email-wrapper">
-            <i class="ph ph-envelope-simple"></i>
-            <span class="profile-email">{{ profileCache[hoveredEmail].email || hoveredEmail }}</span>
-          </div>
-        </div>
+<dialog #detailDialog class="detail-modal-overlay" aria-labelledby="review-title" aria-describedby="review-user"
+  (cancel)="$event.preventDefault(); closeDetailModal()" (click)="$event.target === detailDialog && closeDetailModal()">
+  <header class="modal-header">
+    <span class="heading-icon"><i class="ph ph-exam" aria-hidden="true"></i></span>
+    <div class="heading">
+      <h3 id="review-title" [title]="attemptDetail?.examTitle || examTitle">{{ attemptDetail?.examTitle || examTitle }}</h3>
+      <p id="review-user">{{ selectedAttemptEmail }}</p>
+    </div>
+    @if (attemptDetail; as detail) {
+      <div class="review-meta">
+        @if (categoryLabel) { <strong>{{ categoryLabel }}</strong> }
+        @if (detail.lastAttemptDate) {
+          <span><i class="ph ph-clock" aria-hidden="true"></i>{{ detail.lastAttemptDate * 1000 | date:'medium' }}</span>
+        }
       </div>
+    }
+    <button type="button" class="close-btn" aria-label="Close attempt details" (click)="closeDetailModal()" autofocus>
+      <i class="ph ph-x" aria-hidden="true"></i>
+    </button>
+  </header>
 
-      <div class="profile-details">
-        <div class="info-row">
-          <i class="ph ph-phone"></i>
-          <span>{{ profileCache[hoveredEmail].phoneNumber || 'No phone number' }}</span>
-        </div>
-        <div class="info-row">
-          <i class="ph ph-calendar-blank"></i>
-          <span>Joined: {{ profileCache[hoveredEmail].accountCreatedDate * 1000 | date: 'mediumDate' }}</span>
-        </div>
-      </div>
-
+  @if (detailModalLoading) {
+    <div class="state" role="status">
+      <i class="ph ph-circle-notch spinning" aria-hidden="true"></i>Loading attempt details…
     </div>
+  } @else if (attemptDetail) {
+    <div class="review-body">
+      <dl class="metrics" aria-label="Attempt results">
+        <div>
+          <dt><i class="ph ph-target" aria-hidden="true"></i>Score</dt>
+          <dd>{{ attemptDetail.score }}<small> / {{ attemptDetail.totalQuestions }}</small></dd>
+        </div>
+        <div class="correct">
+          <dt><i class="ph ph-check-circle" aria-hidden="true"></i>Correct</dt>
+          <dd>{{ attemptDetail.correctCount }}</dd>
+        </div>
+        <div class="incorrect">
+          <dt><i class="ph ph-x-circle" aria-hidden="true"></i>Incorrect</dt>
+          <dd>{{ attemptDetail.wrongCount }}</dd>
+        </div>
+        <div class="unattempted">
+          <dt><i class="ph ph-minus-circle" aria-hidden="true"></i>Unanswered</dt>
+          <dd>{{ attemptDetail.unattemptedCount }}</dd>
+        </div>
+      </dl>
 
-    <div *ngIf="!isProfileLoading && profileCache[hoveredEmail]?.error" class="tooltip-error">
-      <i class="ph ph-warning-circle"></i>
-      <span>Unable to load user details.</span>
+      @if (questions[activeQuestionIndex]; as question) {
+        <div class="workspace" [class.directory-open]="directoryOpen">
+          <button #directoryToggle type="button" class="directory-toggle" (click)="directoryOpen = !directoryOpen"
+            [attr.aria-expanded]="directoryOpen" aria-controls="question-directory">
+            <i class="ph ph-squares-four" aria-hidden="true"></i>Questions
+            <i class="ph ph-caret-down" aria-hidden="true"></i>
+          </button>
+          <nav id="question-directory" class="directory" aria-label="Questions by section">
+            <h4>Questions</h4>
+            @for (section of sections; track $index) {
+              <div class="section">
+                <button type="button" class="section-link" (click)="setActiveQuestion(section.questions[0].index)">
+                  {{ section.title }}
+                </button>
+                <div class="question-grid">
+                  @for (item of section.questions; track item.index) {
+                    <button type="button" [class]="item.verdict" [attr.data-question]="item.index"
+                      [attr.aria-current]="activeQuestionIndex === item.index ? 'step' : null"
+                      [attr.aria-label]="section.title + ', question ' + item.number + ': ' + verdicts[item.verdict].label"
+                      [title]="verdicts[item.verdict].label" (click)="setActiveQuestion(item.index)">
+                      {{ item.number }}
+                    </button>
+                  }
+                </div>
+              </div>
+            }
+          </nav>
+
+          <article #questionBody class="question" aria-label="Question review" tabindex="0">
+            <div class="question-header" aria-live="polite">
+              <div>
+                <span class="section-title">{{ question.section }}</span>
+                <h4>Question {{ question.number }}</h4>
+              </div>
+              <span class="verdict" [ngClass]="question.verdict">
+                <i class="ph {{ verdicts[question.verdict].icon }}" aria-hidden="true"></i>
+                {{ verdicts[question.verdict].label }}
+              </span>
+            </div>
+
+            <ga-math-render class="prompt" [content]="question.text"></ga-math-render>
+            @if (question.diagramUrl) {
+              @if (question.diagramFailed) {
+                <p class="diagram-error">Diagram unavailable</p>
+              } @else {
+                <img class="diagram" [src]="question.diagramUrl" alt="Question diagram" (error)="question.diagramFailed = true">
+              }
+            }
+            @if (question.options.length) {
+              <ol class="options" aria-label="Answer options">
+                @for (option of question.options; track option.letter) {
+                  <li [class.correct]="option.correct"
+                    [class.incorrect]="option.selected && !option.correct && question.verdict === 'incorrect'"
+                    [class.unmapped]="option.selected && question.verdict === 'unmapped'">
+                    <span class="letter">{{ option.letter }}</span>
+                    <ga-math-render [content]="option.text"></ga-math-render>
+                    @if (option.selected || option.correct) {
+                      <span class="option-label">
+                        <i class="ph" [class.ph-check-circle]="option.correct"
+                          [class.ph-x-circle]="!option.correct && question.verdict === 'incorrect'"
+                          [class.ph-info]="question.verdict === 'unmapped'" aria-hidden="true"></i>
+                        {{ option.correct ? (option.selected ? 'Selected · Correct' : 'Correct answer') : 'Selected answer' }}
+                      </span>
+                    }
+                  </li>
+                }
+              </ol>
+            }
+          </article>
+        </div>
+      } @else {
+        <div class="state" role="status">
+          <i class="ph ph-list-numbers" aria-hidden="true"></i>
+          <strong>No questions available for this attempt</strong>
+        </div>
+      }
     </div>
-  </div>
+  } @else if (selectedAttemptEmail) {
+    <div class="state" role="alert">
+      <i class="ph ph-warning-circle" aria-hidden="true"></i>
+      <strong>Couldn’t load attempt details</strong>
+      <button type="button" (click)="loadDetail(selectedAttemptEmail)">Try again</button>
+    </div>
+  }
 
-</div>
+  <footer class="review-footer">
+    <button type="button" class="back-btn" (click)="closeDetailModal()" aria-label="Back to attempts">
+      <i class="ph ph-arrow-left" aria-hidden="true"></i><span>Back to attempts</span>
+    </button>
+    @if (questions.length) {
+      <span aria-live="polite">{{ activeQuestionIndex + 1 }} of {{ questions.length }}</span>
+      <nav aria-label="Question navigation">
+        <button type="button" aria-label="Previous question" [disabled]="activeQuestionIndex === 0"
+          (click)="setActiveQuestion(activeQuestionIndex - 1)">
+          <i class="ph ph-caret-left" aria-hidden="true"></i><span>Previous</span>
+        </button>
+        <button type="button" class="primary" aria-label="Next question"
+          [disabled]="activeQuestionIndex === questions.length - 1" (click)="setActiveQuestion(activeQuestionIndex + 1)">
+          <span>Next</span><i class="ph ph-caret-right" aria-hidden="true"></i>
+        </button>
+      </nav>
+    }
+  </footer>
+</dialog>

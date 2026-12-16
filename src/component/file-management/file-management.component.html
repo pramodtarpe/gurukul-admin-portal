@@ -1,87 +1,71 @@
-<div class="file-management-container">
-  <ga-notification-banner (closed)="onBannerClosed()"></ga-notification-banner>
+<ga-notification-banner></ga-notification-banner>
 
-  <div class="file-management-header">
-    <div class="header-title-block">
-      <h2>PDF Material Management</h2>
-      <p>View and manage PDF resources for users.</p>
+<div class="management-page">
+  <header class="page-header">
+    <div>
+      <h2>File Management</h2>
+      <p>Organize PDF study materials and review pricing by category.</p>
     </div>
-
-    <div class="header-actions-block">
-      <span class="exam-type-selector">
-        <label for="examType">PDF Type:</label>
-        <select id="examType" [(ngModel)]="selectedExamType" (change)="onExamTypeChange()" [disabled]="isLoading">
-          <option *ngFor="let type of pdfTypes" [value]="type.value">
-            {{ type.label }}
-          </option>
-        </select>
-      </span>
-
-      <span class="upload-file-btn">
-        <button class="primary-btn" routerLink="/upload-file" [queryParams]="{ type: selectedExamType }">
-          <i class="ph ph-upload-simple"></i> Upload New File
-        </button>
-      </span>
+    <div class="header-actions">
+      <a class="action primary" routerLink="/upload-file" [queryParams]="{ type: selectedExamType }">
+        <i class="ph ph-upload-simple" aria-hidden="true"></i>Upload PDF
+      </a>
     </div>
-  </div>
+  </header>
 
-  <div class="pdf-list-container" *ngIf="selectedExamType">
-    <h3>PDF List – {{ selectedPdfTypeLabel }}</h3>
-
-    <div class="loader-wrapper" *ngIf="isLoading">
-      <div class="spinner"></div>
-      <p>Loading PDFs...</p>
-    </div>
-
-    <div class="pdf-list-wrapper" *ngIf="!isLoading && hasPdfs()">
-      <ng-container *ngFor="let pdf of pdfData">
-        <div class="pdf-list-item">
-          <div class="pdf-item-left">
-            <div class="pdf-icon-badge"><i class="ph ph-file-pdf"></i></div>
-
-            <div class="pdf-info">
-              <span class="pdf-title">{{ pdf.title }}</span>
-              <span *ngIf="pdf.createdDate" class="pdf-date"><i class="ph ph-clock"></i>{{ pdf.createdDate * 1000 | date: 'mediumDate' }}</span>
-            </div>
-          </div>
-
-          <div class="pdf-controls">
-            <span class="pdf-price">
-              Price: <strong>{{ getPriceTierLabel(pdf.priceTier, pdf.priceInPaise ?? 0) }}</strong>
-            </span>
-            <a *ngIf="pdf.fileUrl"
-              [href]="pdf.fileUrl" target="_blank" rel="noopener" class="view-pdf-btn" title="View PDF"><i class="ph ph-file-pdf"></i></a>
-            <button (click)="deletePdf(pdf.pdfId)" class="delete-btn" title="Delete PDF"><i class="ph ph-trash"></i></button>
-          </div>
-        </div>
-      </ng-container>
-    </div>
-
-
-    <!-- Confirmation Dialog -->
-    @if (showConfirmDialog && pdfToDelete) {
-      <ga-confirm-dialog
-        title="Delete PDF?"
-        [message]="'Are you sure you want to delete the file: ' + pdfToDelete.title + '? This action cannot be undone.'"
-        confirmText="Delete"
-        cancelText="Cancel"
-        [isConfirmDangerous]="true"
-        (confirmed)="onConfirmDelete()"
-        (cancelled)="onCancelDelete()">
-      </ga-confirm-dialog>
-    }
-
-    <!-- Empty State -->
-    <div class="no-pdfs-fallback" *ngIf="!isLoading && !hasPdfs()">
-      <div class="empty-icon"><i class="ph ph-files"></i></div>
-      <p>No PDFs available for this category yet.</p>
-    </div>
-
-    <!-- Pagination Controls -->
-    <div class="pagination-controls" *ngIf="(hasPdfs() || cursorHistory.length > 0)">
-      <button class="pagination-btn" (click)="loadPreviousPage()" [disabled]="cursorHistory.length === 0 || isLoading"><i class="ph ph-caret-left"></i> Previous</button>
-      <button class="pagination-btn" (click)="loadNextPage()" [disabled]="!nextCursor || isLoading">Next <i class="ph ph-caret-right"></i></button>
-    </div>
-
-  </div>
+  <ga-management-list #list kind="file" [items]="pdfData" [category]="selectedExamType"
+    [loading]="isLoading" [loadFailed]="loadFailed" [page]="cursorHistory.length + 1" [hasNext]="!!nextCursor"
+    (categoryChange)="onExamTypeChange($event)" (previous)="loadPreviousPage()" (next)="loadNextPage()"
+    (retry)="loadPdfs(selectedExamType, currentCursor)">
+    <table class="pdf-list-wrapper" aria-label="PDF study materials">
+      <thead>
+        <tr>
+          <th scope="col">File name</th>
+          <th scope="col" class="price-column">Price</th>
+          <th scope="col" class="date-column">Uploaded</th>
+          <th scope="col" class="actions-column">Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (pdf of list.visibleItems(); track pdf.pdfId) {
+          <tr>
+            <td>
+              <div class="item">
+                <i class="ph ph-file-pdf item-icon" aria-hidden="true"></i>
+                <span class="item-title">{{ pdf.title }}</span>
+              </div>
+            </td>
+            <td class="pdf-price">
+              <strong [class.free]="resolvePriceTier(pdf.priceTier, pdf.priceInPaise ?? 0) === 'FREE'">
+                {{ getPriceTierLabel(pdf.priceTier, pdf.priceInPaise ?? 0) }}
+              </strong>
+            </td>
+            <td class="date-cell"><ga-created-time [seconds]="pdf.createdDate"></ga-created-time></td>
+            <td class="actions-cell">
+              <div class="row-actions">
+                @if (pdf.fileUrl) {
+                  <a [href]="pdf.fileUrl" target="_blank" rel="noopener" class="action"
+                    [attr.aria-label]="'View PDF: ' + pdf.title + ' (opens in a new tab)'">
+                    View PDF<i class="ph ph-arrow-square-out" aria-hidden="true"></i>
+                  </a>
+                }
+                <button type="button" (click)="deletePdf(pdf.pdfId)" class="action icon-action delete"
+                  title="Delete PDF" [attr.aria-label]="'Delete PDF: ' + pdf.title">
+                  <i class="ph ph-trash" aria-hidden="true"></i>
+                </button>
+              </div>
+            </td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  </ga-management-list>
 </div>
+
+@if (showConfirmDialog && pdfToDelete) {
+  <ga-confirm-dialog title="Delete PDF?"
+    [message]="'Are you sure you want to delete the file: ' + pdfToDelete.title + '? This action cannot be undone.'"
+    confirmText="Delete" cancelText="Cancel" [isConfirmDangerous]="true" (confirmed)="onConfirmDelete()"
+    (cancelled)="onCancelDelete()">
+  </ga-confirm-dialog>
+}

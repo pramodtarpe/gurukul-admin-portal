@@ -1,112 +1,96 @@
-<div class="exam-management-container">
-
-  <div class="exam-management-header">
-    <div class="header-title-block">
+<div class="management-page">
+  <header class="page-header">
+    <div>
       <h2>Exam Management</h2>
-      <p>Manage and organize your structural exams here.</p>
+      <p>Create exams, edit questions and review student attempts.</p>
     </div>
-
-    <div class="header-actions-block">
-      <span class="exam-type-selector">
-        <label for="examType">Exam Type:</label>
-        <select id="examType" [(ngModel)]="selectedExamType" (change)="onExamTypeChange()" [disabled]="isLoading">
-          <option *ngFor="let type of examTypes" [value]="type">
-            {{ examTypeTranslations[type] || type }}
-          </option>
-        </select>
-      </span>
-
-      <div style="display: flex; gap: 0.75rem;">
-        <span class="create-exam-btn" *ngIf="hasDraft">
-          <button class="draft-btn" routerLink="/create-exam" [queryParams]="{loadDraft: 'true'}">
-            <i class="ph ph-file-dashed"></i> Resume Draft
-          </button>
-        </span>
-        <span class="create-exam-btn">
-          <button class="primary-btn" (click)="onCreateNewExamClick()" [disabled]="isLoading">
-            <i class="ph ph-plus"></i> Create New Exam
-          </button>
-        </span>
-      </div>
-
+    <div class="header-actions">
+      @if (hasDraft) {
+        <a class="action draft" routerLink="/create-exam" [queryParams]="{ loadDraft: 'true' }">
+          <i class="ph ph-file-dashed" aria-hidden="true"></i>Resume draft
+        </a>
+      }
+      <button type="button" class="action primary" (click)="onCreateNewExamClick()" [disabled]="isLoading">
+        <i class="ph ph-plus" aria-hidden="true"></i>Create exam
+      </button>
     </div>
-  </div>
+  </header>
 
-  <div class="exam-list-container" *ngIf="selectedExamType">
-    <h3>{{ examTypeTranslations[selectedExamType] || selectedExamType }} Exam List</h3>
-
-    <div class="loader-wrapper" *ngIf="isLoading">
-      <div class="spinner"></div>
-      <p>Loading exams...</p>
-    </div>
-
-    <div class="exam-list-wrapper" *ngIf="!isLoading && hasExamsOfType(selectedExamType)">
-      <ng-container *ngFor="let exam of examData">
-        <div *ngIf="exam.examType === selectedExamType" class="exam-list-item">
-          <div class="exam-info">
-            <div class="exam-date-badge"><i class="ph ph-calendar-blank"></i></div>
-            <div class="exam-title-group">
-              <span class="exam-title">{{ exam.title }}</span>
-              <span *ngIf="exam.examCreatedDate" class="exam-date">
-                <i class="ph ph-clock"></i>
-                {{ exam.examCreatedDate * 1000 | date: 'mediumDate' }}
-                <!-- New time ago span added here -->
-                <span class="time-ago">({{ getTimeAgo(exam.examCreatedDate) }})</span>
-              </span>
-            </div>
-          </div>
-
-          <div class="exam-controls">
-            <button class="view-attempts-btn" (click)="viewAttempts(exam)" title="View Attempts"
-              [disabled]="isOpeningAttemptsFor === exam.examId">
-              <i class="ph"
-                [ngClass]="isOpeningAttemptsFor === exam.examId ? 'ph-circle-notch spinning' : 'ph-users'"></i>
-            </button>
-            <button class="edit-exam-btn" [routerLink]="['/edit-exam', exam.examId]" title="Edit Exam"><i
-                class="ph ph-pencil-simple"></i></button>
-            <button class="delete-exam-btn" (click)="deleteExam(exam)" title="Delete Exam"><i
-                class="ph ph-trash"></i></button>
-          </div>
-        </div>
-      </ng-container>
-    </div>
-
-    <!-- Confirmation Dialog -->
-    @if (showConfirmDialog && examToDelete) {
-    <ga-confirm-dialog title="Delete Exam?"
-      [message]="'Are you sure you want to delete the exam: ' + examToDelete.title + '? This action cannot be undone.'"
-      confirmText="Delete" cancelText="Cancel" [isConfirmDangerous]="true" (confirmed)="onConfirmDelete()"
-      (cancelled)="onCancelDelete()">
-    </ga-confirm-dialog>
-    }
-
-    <!-- Empty State -->
-    <div class="no-exams-fallback" *ngIf="!isLoading && !hasExamsOfType(selectedExamType)">
-      <div class="empty-icon"><i class="ph ph-file-x"></i></div>
-      <p>No exams available for this category yet.</p>
-    </div>
-
-    <!-- Pagination Controls -->
-    <div class="pagination-controls" *ngIf="(hasExamsOfType(selectedExamType) || cursorHistory.length > 0)">
-      <button class="pagination-btn" (click)="loadPreviousPage()"
-        [disabled]="cursorHistory.length === 0 || isLoading"><i class="ph ph-caret-left"></i> Previous</button>
-      <button class="pagination-btn" (click)="loadNextPage()" [disabled]="!nextCursor || isLoading">Next <i
-          class="ph ph-caret-right"></i></button>
-    </div>
-
-    <ga-user-attempts *ngIf="showAttemptsModal && selectedExamForAttempts" [examId]="selectedExamForAttempts.examId"
-      [examTitle]="selectedExamForAttempts.title" (close)="closeAttemptsModal()">
-    </ga-user-attempts>
-
-
-    <!-- Warning Dialog for Overwriting Drafts -->
-    @if (showDraftWarningDialog) {
-    <ga-confirm-dialog title="Discard Existing Draft?"
-      message="You have an unsaved exam draft. Starting a new exam will permanently delete your existing draft. Do you want to proceed?"
-      confirmText="Delete Draft & Create" cancelText="Cancel" [isConfirmDangerous]="true"
-      (confirmed)="onConfirmDraftDelete()" (cancelled)="onCancelDraftDelete()">
-    </ga-confirm-dialog>
-    }
-    
-  </div>
+  <ga-management-list #list kind="exam" [items]="examData" [category]="selectedExamType"
+    [loading]="isLoading" [loadFailed]="loadFailed" [page]="cursorHistory.length + 1" [hasNext]="!!nextCursor"
+    (categoryChange)="onExamTypeChange($event)" (previous)="loadPreviousPage()" (next)="loadNextPage()"
+    (retry)="loadExams(selectedExamType, currentCursor)">
+    <table aria-label="Exams">
+      <thead>
+        <tr>
+          <th scope="col">Exam title</th>
+          <th scope="col" class="date-column">Created</th>
+          <th scope="col" class="actions-column">Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (exam of list.visibleItems(); track exam.examId) {
+          <tr>
+            <td>
+              <div class="item">
+                <i class="ph ph-exam item-icon" aria-hidden="true"></i>
+                <div>
+                  <span class="item-title">{{ exam.title }}</span>
+                  @if (exam.totalQuestions || exam.timeLimitMinutes) {
+                    <div class="exam-details">
+                      @if (exam.totalQuestions) {
+                        <span>{{ exam.totalQuestions }} {{ exam.totalQuestions === 1 ? 'question' : 'questions' }}</span>
+                      }
+                      @if (exam.timeLimitMinutes) {
+                        <span>{{ exam.timeLimitMinutes }} min</span>
+                      }
+                    </div>
+                  }
+                </div>
+              </div>
+            </td>
+            <td class="date-cell"><ga-created-time [seconds]="exam.examCreatedDate"></ga-created-time></td>
+            <td class="actions-cell">
+              <div class="row-actions">
+                <button type="button" class="action" (click)="selectedExamForAttempts = exam"
+                  [attr.aria-label]="'View attempts: ' + exam.title">
+                  <i class="ph ph-users" aria-hidden="true"></i>Attempts
+                </button>
+                <a class="action icon-action" [routerLink]="['/edit-exam', exam.examId]"
+                  title="Edit exam" [attr.aria-label]="'Edit exam: ' + exam.title">
+                  <i class="ph ph-pencil-simple" aria-hidden="true"></i>
+                </a>
+                <button type="button" class="action icon-action delete" (click)="deleteExam(exam)"
+                  title="Delete exam" [attr.aria-label]="'Delete exam: ' + exam.title">
+                  <i class="ph ph-trash" aria-hidden="true"></i>
+                </button>
+              </div>
+            </td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  </ga-management-list>
 </div>
+
+@if (showConfirmDialog && examToDelete) {
+  <ga-confirm-dialog title="Delete Exam?"
+    [message]="'Are you sure you want to delete the exam: ' + examToDelete.title + '? This action cannot be undone.'"
+    confirmText="Delete" cancelText="Cancel" [isConfirmDangerous]="true" (confirmed)="onConfirmDelete()"
+    (cancelled)="onCancelDelete()">
+  </ga-confirm-dialog>
+}
+
+@if (selectedExamForAttempts) {
+  <ga-user-attempts [examId]="selectedExamForAttempts.examId" [examTitle]="selectedExamForAttempts.title"
+    (close)="selectedExamForAttempts = null">
+  </ga-user-attempts>
+}
+
+@if (showDraftWarningDialog) {
+  <ga-confirm-dialog title="Discard Existing Draft?"
+    message="You have an unsaved exam draft. Starting a new exam will permanently delete your existing draft. Do you want to proceed?"
+    confirmText="Delete Draft & Create" cancelText="Cancel" [isConfirmDangerous]="true"
+    (confirmed)="onConfirmDraftDelete()" (cancelled)="onCancelDraftDelete()">
+  </ga-confirm-dialog>
+}

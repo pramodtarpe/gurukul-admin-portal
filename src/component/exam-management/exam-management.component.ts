@@ -1,18 +1,30 @@
-import { Component, OnInit } from '@angular/core';
+import { Component, DestroyRef, inject, OnInit } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { Subscription } from 'rxjs';
+import { ContentCategory, resolveContentCategory } from '../../app/models/content-category';
 import { CommunicationService } from '../../service/communication/communication.service';
-import { FormsModule } from '@angular/forms';
-import { CommonModule } from '@angular/common';
 import { RouterLink, ActivatedRoute, Router } from '@angular/router';
 import { ConfirmDialogComponent } from '../confirm-dialog/confirm-dialog.component';
 import { NotificationService } from '../../service/notification.service';
 import { UserAttemptsComponent } from '../user-attempts/user-attempts.component';
+import { ManagementListComponent } from '../management-list/management-list.component';
+import { CreatedTimeComponent } from '../management-list/created-time.component';
+
+interface ExamSummary {
+  examId: string;
+  examType: ContentCategory;
+  title: string;
+  examCreatedDate?: number;
+  totalQuestions?: number;
+  timeLimitMinutes?: number;
+}
 
 @Component({
   selector: 'ga-exam-management',
   standalone: true,
   imports: [
-    FormsModule,
-    CommonModule,
+    ManagementListComponent,
+    CreatedTimeComponent,
     RouterLink,
     ConfirmDialogComponent,
     UserAttemptsComponent
@@ -22,25 +34,18 @@ import { UserAttemptsComponent } from '../user-attempts/user-attempts.component'
   styleUrl: './exam-management.component.scss'
 })
 export class ExamManagementComponent implements OnInit {
-  examTypes: string[] = ['FREE', 'FOREST_BHARTI', 'POLICE_BHARTI'];
-  selectedExamType: string = 'FREE';
-
-  examTypeTranslations: { [key: string]: string } = {
-    'FREE': 'मोफत चाचणी',
-    'FOREST_BHARTI': 'वनरक्षक भरती',
-    'POLICE_BHARTI': 'पोलीस भरती',
-  };
-
-  examData: any[] = [];
+  selectedExamType: ContentCategory = 'FREE';
+  examData: ExamSummary[] = [];
   isLoading: boolean = false;
+  loadFailed = false;
+  private readonly destroyRef = inject(DestroyRef);
+  private examListRequest?: Subscription;
 
   currentCursor: string | null = null;
   nextCursor: string | null = null;
   cursorHistory: string[] = [];
 
-  showAttemptsModal = false;
-  selectedExamForAttempts: any = null;
-  isOpeningAttemptsFor: string | null = null;
+  selectedExamForAttempts: ExamSummary | null = null;
   hasDraft: boolean = false;
   showDraftWarningDialog: boolean = false;
 
@@ -53,14 +58,8 @@ export class ExamManagementComponent implements OnInit {
 
   ngOnInit() {
     this.checkDraftExists();
-    this.route.queryParams.subscribe(params => {
-      const typeParam = params['type'];
-      if (typeParam && this.examTypes.includes(typeParam)) {
-        this.selectedExamType = typeParam;
-      } else {
-        this.selectedExamType = 'FREE';
-      }
-      this.resetPaginationAndLoad();
+    this.route.queryParams.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(params => {
+      this.onExamTypeChange(resolveContentCategory(params['type']));
     });
   }
 
@@ -102,34 +101,35 @@ export class ExamManagementComponent implements OnInit {
     }
   }
 
-  onExamTypeChange() {
-    this.resetPaginationAndLoad();
-  }
-
-  resetPaginationAndLoad() {
+  onExamTypeChange(type: ContentCategory) {
+    this.selectedExamType = type;
+    this.examData = [];
     this.cursorHistory = [];
     this.currentCursor = null;
     this.nextCursor = null;
     this.loadExams(this.selectedExamType);
   }
 
-  loadExams(type: string, cursor?: string | null) {
+  loadExams(type: ContentCategory, cursor?: string | null) {
+    this.examListRequest?.unsubscribe();
     this.isLoading = true;
-    this.communicationService.getAllExams(type, cursor || undefined).subscribe({
-      next: (response) => {
-        this.examData = response?.items || response || [];
-
-        this.nextCursor = response?.lastEvaluatedKey || null;
-        this.currentCursor = cursor || null;
-
-        this.isLoading = false;
-      },
-      error: (error) => {
-        console.error('Error fetching exam data:', error);
-        this.isLoading = false;
-        this.notificationService.showError('Failed to load exams. Please try again.');
-      }
-    });
+    this.loadFailed = false;
+    this.currentCursor = cursor ?? null;
+    this.examListRequest = this.communicationService.getAllExams(type, cursor || undefined)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (response) => {
+          const items: ExamSummary[] = Array.isArray(response) ? response : response?.items ?? [];
+          this.examData = items.filter(exam => exam.examType === type);
+          this.nextCursor = response?.lastEvaluatedKey || null;
+          this.isLoading = false;
+        },
+        error: (error) => {
+          console.error('Error fetching exam data:', error);
+          this.isLoading = false;
+          this.loadFailed = true;
+        }
+      });
   }
 
   loadNextPage() {
@@ -146,29 +146,10 @@ export class ExamManagementComponent implements OnInit {
     }
   }
 
-  hasExamsOfType(type: string): boolean {
-    if (!this.examData) return false;
-    return this.examData.some(exam => exam.examType === type);
-  }
-
   showConfirmDialog = false;
-  examToDelete: any = null;
+  examToDelete: ExamSummary | null = null;
 
-  viewAttempts(exam: any): void {
-    this.isOpeningAttemptsFor = exam.examId;
-    setTimeout(() => {
-      this.selectedExamForAttempts = exam;
-      this.showAttemptsModal = true;
-      this.isOpeningAttemptsFor = null;
-    }, 350);
-  }
-
-  closeAttemptsModal(): void {
-    this.showAttemptsModal = false;
-    this.selectedExamForAttempts = null;
-  }
-
-  deleteExam(exam: any): void {
+  deleteExam(exam: ExamSummary): void {
     this.examToDelete = exam;
     this.showConfirmDialog = true;
   }
@@ -182,7 +163,7 @@ export class ExamManagementComponent implements OnInit {
 
     this.isLoading = true;
 
-    this.communicationService.deleteExam(id).subscribe({
+    this.communicationService.deleteExam(id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: () => {
         this.notificationService.showSuccess(`Successfully deleted the exam: ${title}`);
         this.loadExams(this.selectedExamType, this.currentCursor);
@@ -200,31 +181,5 @@ export class ExamManagementComponent implements OnInit {
   onCancelDelete(): void {
     this.showConfirmDialog = false;
     this.examToDelete = null;
-  }
-
-  getTimeAgo(timestampSeconds: number): string {
-    if (!timestampSeconds) return '';
-
-    const now = new Date().getTime();
-    const past = timestampSeconds * 1000; // Convert to milliseconds
-    const diffMs = now - past;
-    const diffSec = Math.floor(diffMs / 1000);
-
-    if (diffSec < 60) return 'just now';
-
-    const diffMin = Math.floor(diffSec / 60);
-    if (diffMin < 60) return `${diffMin} min ago`;
-
-    const diffHour = Math.floor(diffMin / 60);
-    if (diffHour < 24) return `${diffHour} hr ago`;
-
-    const diffDay = Math.floor(diffHour / 24);
-    if (diffDay < 30) return `${diffDay} day${diffDay > 1 ? 's' : ''} ago`;
-
-    const diffMonth = Math.floor(diffDay / 30);
-    if (diffMonth < 12) return `${diffMonth} month${diffMonth > 1 ? 's' : ''} ago`;
-
-    const diffYear = Math.floor(diffDay / 365);
-    return `${diffYear} year${diffYear > 1 ? 's' : ''} ago`;
   }
 }

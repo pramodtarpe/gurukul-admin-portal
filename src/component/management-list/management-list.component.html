@@ -1,0 +1,76 @@
+<div class="toolbar">
+  <div class="categories" role="group" [attr.aria-label]="kind() === 'exam' ? 'Exam category' : 'File category'">
+    @for (option of categories; track option.value) {
+      <button type="button" [attr.aria-pressed]="category() === option.value" [title]="option.englishLabel"
+        [disabled]="loading()" (click)="category() !== option.value && categoryChange.emit(option.value)">
+        <i class="ph {{ option.icon }}" aria-hidden="true"></i>
+        <span lang="mr">{{ option.label }}</span>
+      </button>
+    }
+  </div>
+  <label class="category-picker">
+    <i class="ph ph-funnel" aria-hidden="true"></i>
+    <select #picker [attr.aria-label]="kind() === 'exam' ? 'Exam category' : 'File category'"
+      [disabled]="loading()" (change)="categoryChange.emit(resolveCategory(picker.value))">
+      @for (option of categories; track option.value) {
+        <option [value]="option.value" [selected]="category() === option.value">{{ option.label }}</option>
+      }
+    </select>
+  </label>
+  <label class="search">
+    <i class="ph ph-magnifying-glass" aria-hidden="true"></i>
+    <input #query type="search" placeholder="Search this page" [value]="search()"
+      [attr.aria-label]="'Search ' + kind() + ' titles on this page'"
+      [disabled]="loading() || loadFailed() || !items().length" (input)="search.set(query.value)">
+  </label>
+</div>
+
+<div [attr.aria-busy]="loading()">
+  @if (loading()) {
+    <div class="state" role="status">
+      <i class="ph ph-circle-notch spinner" aria-hidden="true"></i>
+      Loading {{ kind() }}s…
+    </div>
+  } @else if (loadFailed()) {
+    <div class="state" role="alert">
+      <i class="ph ph-warning-circle" aria-hidden="true"></i>
+      <strong>Couldn’t load {{ kind() }}s</strong>
+      <button type="button" (click)="retry.emit()"><i class="ph ph-arrows-clockwise" aria-hidden="true"></i>Try again</button>
+    </div>
+  } @else if (!items().length) {
+    <div class="state" role="status">
+      <i class="ph" [class.ph-folder-open]="kind() === 'file'" [class.ph-exam]="kind() === 'exam'" aria-hidden="true"></i>
+      <strong>No {{ kind() }}s {{ page() === 1 ? 'in this category' : 'on this page' }}</strong>
+      <span>{{ page() > 1 ? 'Go back to the previous page.' :
+        kind() === 'file' ? 'Upload a PDF or select another category.' : 'Create an exam or select another category.' }}</span>
+    </div>
+  } @else if (!visibleItems().length) {
+    <div class="state" role="status">
+      <i class="ph ph-magnifying-glass" aria-hidden="true"></i>
+      <strong>No matches on this page</strong>
+      <button type="button" (click)="search.set(''); query.focus()">Clear search</button>
+    </div>
+  } @else {
+    <ng-content></ng-content>
+  }
+</div>
+
+@if (page() > 1 || (!loadFailed() && (items().length || hasNext()))) {
+  <footer>
+    <span role="status">
+      @if (!loading() && !loadFailed()) {
+        {{ search().trim() ? visibleItems().length + ' of ' : '' }}{{ items().length }}
+        {{ kind() }}{{ items().length === 1 ? '' : 's' }} on this page
+      }
+    </span>
+    <nav aria-label="Pagination">
+      <button type="button" aria-label="Previous page" (click)="previous.emit()" [disabled]="page() === 1 || loading()">
+        <i class="ph ph-caret-left" aria-hidden="true"></i><span>Previous</span>
+      </button>
+      <span aria-current="page">Page {{ page() }}</span>
+      <button type="button" aria-label="Next page" (click)="next.emit()" [disabled]="!hasNext() || loading() || loadFailed()">
+        <span>Next</span><i class="ph ph-caret-right" aria-hidden="true"></i>
+      </button>
+    </nav>
+  </footer>
+}

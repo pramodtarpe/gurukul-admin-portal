@@ -1,0 +1,165 @@
+.management-page {
+  container-type: inline-size;
+  --list-inset: clamp(1rem, 2vw, 1.75rem);
+  max-width: var(--management-content-max-width, 1600px);
+  margin-inline: auto;
+}
+
+.page-header, .header-actions, .row-actions, .item {
+  display: flex;
+  align-items: center;
+}
+
+.page-header {
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: var(--management-section-gap, 1.5rem);
+
+  h2 { font-size: clamp(1.625rem, 2vw, 1.875rem); margin: 0; }
+  p { color: #58677e; margin: 0.35rem 0 0; font-size: 0.9375rem; }
+}
+
+.header-actions { gap: 0.75rem; flex-shrink: 0; }
+
+.action {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.875rem;
+  font-weight: 600;
+  line-height: 1.4;
+  white-space: nowrap;
+  text-decoration: none;
+  color: #475569;
+  background: white;
+  border-radius: 8px;
+  border: 1px solid #d6dee8;
+  min-height: 2.75rem;
+  padding: 0.5rem 1rem;
+  cursor: pointer;
+  transition: color 150ms, background-color 150ms, border-color 150ms;
+
+  .ph { font-size: 1.2rem; }
+  &:hover { background: #eef2ff; color: var(--primary-hover); border-color: #c7d2fe; }
+  &:focus-visible { outline: 3px solid #818cf8; outline-offset: 2px; }
+  &:disabled { opacity: 0.6; cursor: not-allowed; }
+}
+
+.primary {
+  color: white;
+  background: var(--primary);
+  border-color: var(--primary);
+  box-shadow: 0 2px 4px rgb(67 56 202 / 16%);
+  &:hover { color: white; background: var(--primary-hover); border-color: var(--primary-hover); }
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+  table-layout: fixed;
+}
+
+th, td {
+  padding: 1rem 0.75rem;
+  vertical-align: middle;
+  &:first-child { padding-left: var(--list-inset); }
+  &:last-child { padding-right: var(--list-inset); }
+}
+
+th {
+  padding-block: 0.8rem;
+  background: #f8fafc;
+  color: #516079;
+  font-weight: 600;
+  font-size: 0.8125rem;
+  &:last-child { text-align: right; }
+}
+
+tbody tr {
+  border-top: 1px solid var(--border);
+  &:hover, &:focus-within { background: #fafbff; }
+}
+
+.date-column { width: clamp(11rem, 22%, 20rem); }
+.actions-column { width: 17rem; }
+.item { gap: 0.875rem; }
+.item-icon {
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  flex-shrink: 0;
+  font-size: 1.5rem;
+  color: var(--primary);
+  border-radius: 10px;
+  background: #eef2ff;
+}
+
+.item-title {
+  font-size: 0.9375rem;
+  font-weight: 600;
+  color: var(--text-main);
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.row-actions {
+  justify-content: flex-end;
+  gap: 0.375rem;
+  .action {
+    min-height: 2.375rem;
+    padding: 0.375rem 0.75rem;
+    font-size: 0.8125rem;
+    .ph { font-size: 1.125rem; }
+  }
+  .icon-action {
+    width: 2.375rem;
+    padding: 0;
+    background: transparent;
+    border: 0;
+    .ph { font-size: 1.25rem; }
+    &:hover { background: #eef2ff; }
+  }
+  .delete {
+    color: #b43340;
+    &:hover { background: #fff1f2; color: #b91c1c; }
+  }
+}
+
+@container (max-width: 48rem) {
+  .page-header { flex-wrap: wrap; }
+  .header-actions { flex-wrap: wrap; max-width: 100%; }
+  table, tbody, td { display: block; }
+  thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  tbody tr {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 1rem var(--list-inset);
+    &:first-child { border-top: 0; }
+  }
+  td, td:first-child, td:last-child { padding: 0; min-width: 0; }
+  td:first-child, .date-cell { grid-column: 1 / -1; }
+  .actions-cell { grid-column: -2 / -1; }
+  .item-icon { width: 2.5rem; height: 2.5rem; }
+  .row-actions .action { min-height: 44px; }
+  .row-actions .icon-action { width: 44px; }
+}
+
+@container (max-width: 30rem) {
+  .header-actions, .header-actions .action { width: 100%; }
+  .page-header h2 { font-size: 1.5rem; }
+  .page-header p { font-size: 0.9rem; }
+  .actions-cell { grid-column: 1 / -1; }
+  .row-actions { gap: 0.25rem; flex-wrap: wrap; }
+  .row-actions .action:not(.icon-action) { flex: 1; }
+}

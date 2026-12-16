@@ -1,10 +1,94 @@
-import { Component, Input, Output, EventEmitter, OnInit, OnDestroy } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { CommunicationService } from '../../service/communication/communication.service';
-import { NotificationService } from '../../service/notification.service';
+import {
+  AfterViewInit, Component, DestroyRef, ElementRef, EventEmitter, inject, Input,
+  OnDestroy, OnInit, Output, ViewChild
+} from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { Subscription } from 'rxjs';
+import { CONTENT_CATEGORIES } from '../../app/models/content-category';
 import { environment } from '../../environments/environment';
-
+import { CommunicationService } from '../../service/communication/communication.service';
 import { MathRenderComponent } from '../math-render/math-render.component';
+
+interface Attempt {
+  email: string;
+  score: number;
+  correctCount: number;
+  totalQuestions: number;
+  lastAttemptDate?: number;
+}
+
+interface Profile {
+  name?: string;
+  email?: string;
+  phoneNumber?: string;
+  profilePictureUrl?: string | null;
+  accountCreatedDate?: number;
+}
+
+type Answer = number | number[] | null | undefined;
+
+interface Question {
+  text?: string;
+  diagramUrl?: string;
+  options?: string[];
+  correctAnswersIndex?: Answer;
+  selectedAnswerIndex?: Answer;
+}
+
+interface AttemptDetail extends Attempt {
+  examTitle?: string;
+  examType?: string;
+  wrongCount: number;
+  unattemptedCount: number;
+  sections?: { sectionTitle?: string; questions?: Question[] }[];
+}
+
+const verdicts = {
+  correct: { label: 'Correct', icon: 'ph-check-circle' },
+  incorrect: { label: 'Incorrect', icon: 'ph-x-circle' },
+  unattempted: { label: 'Unanswered', icon: 'ph-minus-circle' },
+  unmapped: { label: 'Unmapped', icon: 'ph-info' }
+};
+
+interface ReviewQuestion {
+  index: number;
+  number: number;
+  section: string;
+  text: string;
+  diagramUrl?: string;
+  diagramFailed?: boolean;
+  verdict: keyof typeof verdicts;
+  options: { letter: string; text: string; selected: boolean; correct: boolean }[];
+}
+
+function asIndices(answer: Answer): number[] {
+  if (answer == null) return [];
+  return Array.isArray(answer) ? answer : [answer];
+}
+
+function formatMath(text?: string): string {
+  return text?.replace(/\$\$/g, '$') ?? '';
+}
+
+function reviewQuestion(question: Question, section: string, number: number, index: number): ReviewQuestion {
+  const correct = asIndices(question.correctAnswersIndex);
+  const selected = asIndices(question.selectedAnswerIndex);
+  const matches = correct.length === selected.length && correct.every(value => selected.includes(value));
+  const diagram = question.diagramUrl;
+  return {
+    index, number, section,
+    text: formatMath(question.text),
+    diagramUrl: diagram && !diagram.startsWith('http') ? environment.apiBase + diagram : diagram,
+    verdict: !correct.length ? 'unmapped' : !selected.length ? 'unattempted' : matches ? 'correct' : 'incorrect',
+    options: (question.options ?? []).map((option, i) => ({
+      letter: String.fromCharCode(65 + i),
+      text: formatMath(option),
+      selected: selected.includes(i),
+      correct: correct.includes(i)
+    }))
+  };
+}
 
 @Component({
   selector: 'ga-user-attempts',
@@ -13,375 +97,211 @@ import { MathRenderComponent } from '../math-render/math-render.component';
   templateUrl: './user-attempts.component.html',
   styleUrl: './user-attempts.component.scss'
 })
-export class UserAttemptsComponent implements OnInit, OnDestroy {
+export class UserAttemptsComponent implements OnInit, AfterViewInit, OnDestroy {
   @Input() examId!: string;
   @Input() examTitle!: string;
   @Output() close = new EventEmitter<void>();
 
-  attempts: any[] = [];
-  isLoading: boolean = false;
+  @ViewChild('listDialog') private listDialog!: ElementRef<HTMLDialogElement>;
+  @ViewChild('detailDialog') private detailDialog!: ElementRef<HTMLDialogElement>;
+  @ViewChild('listBody') private listBody?: ElementRef<HTMLElement>;
+  @ViewChild('questionBody') private questionBody?: ElementRef<HTMLElement>;
+  @ViewChild('directoryToggle') private directoryToggle?: ElementRef<HTMLButtonElement>;
 
+  private readonly communicationService = inject(CommunicationService);
+  private readonly destroyRef = inject(DestroyRef);
+  private readonly previousOverflow = document.documentElement.style.overflow;
+  private readonly previousBodyOverflow = document.body.style.overflow;
+
+  attempts: Attempt[] = [];
+  visibleAttempts: Attempt[] = [];
+  search = '';
+  isLoading = false;
+  listFailed = false;
   currentCursor: string | null = null;
   nextCursor: string | null = null;
-  cursorHistory: string[] = [];
+  cursorHistory: (string | null)[] = [];
 
-  // --- Tooltip State ---
-  profileCache: Record<string, any> = {};
+  private readonly profileCache = new Map<string, Profile>();
+  private profileRequest?: Subscription;
+  private hoverTimeout?: ReturnType<typeof setTimeout>;
   hoveredEmail: string | null = null;
-  isProfileLoading: boolean = false;
-  tooltipStyle: any = { display: 'none' };
-  hoverTimeout: any;
-  mouseX = 0;
-  mouseY = 0;
+  profile?: Profile;
+  profileFailed = false;
+  profilePosition = { x: 0, y: 0, above: false };
 
-  // --- Detail Modal State ---
+  private detailRequest?: Subscription;
   selectedAttemptEmail: string | null = null;
-  loadingAttemptEmail: string | null = null;
-  detailModalLoading: boolean = false;
-  attemptDetail: any = null;
-  activeSectionIndex: number = 0;
-  activeQuestionIndex: number = 0;
-
-  constructor(
-    private communicationService: CommunicationService,
-    private notificationService: NotificationService
-  ) { }
+  detailModalLoading = false;
+  attemptDetail: AttemptDetail | null = null;
+  categoryLabel = '';
+  readonly verdicts = verdicts;
+  sections: { title: string; questions: ReviewQuestion[] }[] = [];
+  questions: ReviewQuestion[] = [];
+  activeQuestionIndex = 0;
+  directoryOpen = false;
 
   ngOnInit(): void {
+    this.loadAttempts(null);
+  }
+
+  ngAfterViewInit(): void {
+    document.documentElement.style.overflow = 'hidden';
     document.body.style.overflow = 'hidden';
-    if (this.examId) {
-      this.loadAttempts(null);
-    }
+    this.listDialog.nativeElement.showModal();
   }
 
   ngOnDestroy(): void {
-    document.body.style.overflow = '';
-    this.clearHoverTimeout();
-  }
-
-  loadAttempts(cursor: string | null) {
-    this.isLoading = true;
-    this.communicationService.getExamAttempts(this.examId, cursor || undefined).subscribe({
-      next: (response) => {
-        this.attempts = response?.items || [];
-        this.nextCursor = response?.lastEvaluatedKey || null;
-        this.currentCursor = cursor;
-        this.isLoading = false;
-      },
-      error: (error) => {
-        console.error('Error fetching attempts:', error);
-        this.notificationService.showError('Failed to load user attempts.');
-        this.isLoading = false;
-      }
-    });
-  }
-
-  loadNextPage() {
-    if (this.nextCursor) {
-      this.cursorHistory.push(this.currentCursor || '');
-      this.loadAttempts(this.nextCursor);
-    }
-  }
-
-  loadPreviousPage() {
-    if (this.cursorHistory.length > 0) {
-      const prevCursor = this.cursorHistory.pop() ?? '';
-      this.loadAttempts(prevCursor === '' ? null : prevCursor);
-    }
+    this.hideProfile();
+    this.detailDialog?.nativeElement.close();
+    this.listDialog?.nativeElement.close();
+    document.documentElement.style.overflow = this.previousOverflow;
+    document.body.style.overflow = this.previousBodyOverflow;
   }
 
   closeModal(): void {
-    document.body.style.overflow = '';
+    this.listDialog.nativeElement.close();
     this.close.emit();
   }
 
-  // --- Tooltip Hover Logic ---
-  onMouseEnterEmail(email: string, event: MouseEvent) {
-    this.clearHoverTimeout();
-    this.mouseX = event.clientX;
-    this.mouseY = event.clientY;
-
-    this.hoverTimeout = setTimeout(() => {
-      this.hoveredEmail = email;
-      this.updateTooltipPosition();
-
-      if (!this.profileCache[email]) {
-        this.isProfileLoading = true;
-        this.communicationService.getUserProfileByEmail(email).subscribe({
-          next: (res) => {
-            this.profileCache[email] = res;
-            this.isProfileLoading = false;
-          },
-          error: () => {
-            this.profileCache[email] = { error: true };
-            this.isProfileLoading = false;
-          }
-        });
-      }
-    }, 400);
+  cancelList(event: Event): void {
+    event.preventDefault();
+    if (this.hoveredEmail) this.hideProfile();
+    else this.closeModal();
   }
 
-  onImageError(email: string | null) {
-    if (email && this.profileCache[email]) {
-      this.profileCache[email].profilePictureUrl = null;
-    }
-  }
-
-  onMouseMove(event: MouseEvent) {
-    this.mouseX = event.clientX;
-    this.mouseY = event.clientY;
-    if (this.hoveredEmail) {
-      this.updateTooltipPosition();
-    }
-  }
-
-  onMouseLeaveEmail() {
-    this.clearHoverTimeout();
-    this.hoveredEmail = null;
-    this.tooltipStyle = { display: 'none' };
-  }
-
-  private clearHoverTimeout() {
-    if (this.hoverTimeout) {
-      clearTimeout(this.hoverTimeout);
-      this.hoverTimeout = null;
-    }
-  }
-
-  private updateTooltipPosition() {
-    const offsetX = 15;
-    const offsetY = 15;
-
-    this.tooltipStyle = {
-      display: 'block',
-      left: `${this.mouseX + offsetX}px`,
-      top: `${this.mouseY + offsetY}px`,
-    };
-  }
-
-  // --- View Attempt Detail Modal ---
-  viewAttemptDetail(email: string) {
-    this.loadingAttemptEmail = email; // Start the button spinner
-    this.attemptDetail = null;
-
-    this.communicationService.getExamAttemptByEmail(this.examId, email).subscribe({
-      next: (response) => {
-        // Pre-process sections for display
-        if (response?.sections) {
-          response.sections.forEach((section: any) => {
-            section.questions?.forEach((q: any) => {
-              this.setQuestionVerdict(q);
-            });
-          });
+  loadAttempts(cursor: string | null): void {
+    this.hideProfile();
+    this.isLoading = true;
+    this.listFailed = false;
+    this.currentCursor = cursor;
+    this.search = '';
+    this.communicationService.getExamAttempts(this.examId, cursor ?? undefined)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: response => {
+          this.attempts = response?.items ?? [];
+          this.visibleAttempts = this.attempts;
+          this.nextCursor = response?.lastEvaluatedKey || null;
+          this.isLoading = false;
+          this.listBody?.nativeElement.scrollTo(0, 0);
+        },
+        error: error => {
+          console.error('Error fetching attempts:', error);
+          this.isLoading = false;
+          this.listFailed = true;
         }
-
-        this.attemptDetail = response;
-        this.activeSectionIndex = 0;
-        this.activeQuestionIndex = 0;
-
-        // Modal only opens AFTER data is completely ready
-        this.selectedAttemptEmail = email;
-        this.loadingAttemptEmail = null; // Stop the button spinner
-      },
-      error: (error) => {
-        console.error('Error fetching attempt detail:', error);
-        // Toast notification provides a professional error transition
-        this.notificationService.showError('Failed to load attempt details. Please try again.');
-        this.loadingAttemptEmail = null; // Stop the button spinner on error
-      }
-    });
+      });
   }
 
-  closeDetailModal() {
+  loadNextPage(): void {
+    if (!this.nextCursor || this.isLoading || this.listFailed) return;
+    this.cursorHistory.push(this.currentCursor);
+    this.loadAttempts(this.nextCursor);
+  }
+
+  loadPreviousPage(): void {
+    if (!this.cursorHistory.length || this.isLoading) return;
+    this.loadAttempts(this.cursorHistory.pop() ?? null);
+  }
+
+  filterAttempts(search: string): void {
+    this.hideProfile();
+    this.search = search;
+    const term = search.trim().toLowerCase();
+    this.visibleAttempts = this.attempts.filter(attempt => attempt.email.toLowerCase().includes(term));
+    this.listBody?.nativeElement.scrollTo(0, 0);
+  }
+
+  previewProfile(email: string, trigger: HTMLElement, delay = 350): void {
+    if (this.hoveredEmail === email) return;
+    this.hideProfile();
+    this.hoverTimeout = setTimeout(() => {
+      const rect = trigger.getBoundingClientRect();
+      const above = rect.bottom > window.innerHeight / 2;
+      this.profilePosition = { x: rect.left, y: above ? rect.top - 8 : rect.bottom + 8, above };
+      this.hoveredEmail = email;
+      this.profile = this.profileCache.get(email);
+      if (this.profile) return;
+      this.profileRequest = this.communicationService.getUserProfileByEmail(email)
+        .pipe(takeUntilDestroyed(this.destroyRef))
+        .subscribe({
+          next: profile => {
+            if (!profile) {
+              this.profileFailed = true;
+              return;
+            }
+            this.profileCache.set(email, profile);
+            this.profile = profile;
+          },
+          error: () => this.profileFailed = true
+        });
+    }, delay);
+  }
+
+  hideProfile(): void {
+    clearTimeout(this.hoverTimeout);
+    this.profileRequest?.unsubscribe();
+    this.hoveredEmail = null;
+    this.profileFailed = false;
+  }
+
+  viewAttemptDetail(email: string): void {
+    this.hideProfile();
+    this.selectedAttemptEmail = email;
+    this.detailDialog.nativeElement.showModal();
+    this.loadDetail(email);
+  }
+
+  loadDetail(email: string): void {
+    this.detailRequest?.unsubscribe();
+    this.detailModalLoading = true;
+    this.detailRequest = this.communicationService.getExamAttemptByEmail(this.examId, email)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (detail: AttemptDetail | null) => {
+          this.attemptDetail = detail;
+          this.detailModalLoading = false;
+          this.categoryLabel = CONTENT_CATEGORIES.find(category => category.value === detail?.examType)?.label
+            ?? detail?.examType ?? '';
+          // Preserve section-local numbering while navigating across empty sections.
+          this.questions = [];
+          this.sections = (detail?.sections ?? []).map((section, si) => {
+            const title = section.sectionTitle || 'Section ' + (si + 1);
+            const questions = (section.questions ?? []).map((question, qi) => {
+              const item = reviewQuestion(question, title, qi + 1, this.questions.length);
+              this.questions.push(item);
+              return item;
+            });
+            return { title, questions };
+          }).filter(section => section.questions.length > 0);
+          this.activeQuestionIndex = 0;
+        },
+        error: error => {
+          console.error('Error fetching attempt detail:', error);
+          this.detailModalLoading = false;
+        }
+      });
+  }
+
+  closeDetailModal(): void {
+    this.detailRequest?.unsubscribe();
+    this.detailDialog.nativeElement.close();
     this.selectedAttemptEmail = null;
-    this.attemptDetail = null;
     this.detailModalLoading = false;
+    this.attemptDetail = null;
+    this.directoryOpen = false;
+    this.questions = [];
+    this.sections = [];
   }
 
-  // --- NEW WORKSPACE NAVIGATION METHODS ---
-  setActiveQuestion(si: number, qi: number) {
-    this.activeSectionIndex = si;
-    this.activeQuestionIndex = qi;
-  }
-
-  navigateQuestion(si: number, qi: number, direction: 'prev' | 'next') {
-    if (direction === 'prev') {
-      if (qi > 0) {
-        this.setActiveQuestion(si, qi - 1);
-      } else if (si > 0) {
-        const prevSection = this.attemptDetail.sections[si - 1];
-        this.setActiveQuestion(si - 1, prevSection.questions.length - 1);
-      }
-    } else {
-      const currentSection = this.attemptDetail.sections[si];
-      if (qi < currentSection.questions.length - 1) {
-        this.setActiveQuestion(si, qi + 1);
-      } else if (si < this.attemptDetail.sections.length - 1) {
-        this.setActiveQuestion(si + 1, 0);
-      }
-    }
-  }
-
-  selectSection(index: number) {
-    this.activeSectionIndex = index;
-  }
-
-  getScoreColor(score: number, totalQuestions: number): string {
-    const pct = totalQuestions > 0 ? (score / totalQuestions) * 100 : 0;
-    if (pct >= 70) return '#059669';
-    if (pct >= 40) return '#d97706';
-    return '#dc2626';
-  }
-
-  formatTimestamp(timestamp: number): string {
-    if (!timestamp) return 'N/A';
-    return new Date(timestamp * 1000).toLocaleString();
-  }
-
-  getDiagramUrl(diagramUrl: string | null): string {
-    if (!diagramUrl) return '';
-    return diagramUrl.startsWith('http') ? diagramUrl : `${environment.apiBase}${diagramUrl}`;
-  }
-
-  onDiagramImageError(event: Event) {
-    const img = event.target as HTMLImageElement;
-    if (img) {
-      img.style.display = 'none';
-    }
-  }
-
-  // --- Question verdict helpers ---
-  /**
-   * Determines the verdict class for a question based on correctAnswersIndex and selectedAnswerIndex.
-   * 
-   * Verdict logic:
-   * - CORRECT (verdict-correct):      both are non-null AND match
-   * - INCORRECT (verdict-incorrect):  both are non-null AND do NOT match
-   * - UNATTEMPTED (verdict-unattempted): selectedAnswerIndex is null/empty but correctAnswersIndex exists
-   * - UNMAPPED (verdict-unmapped):     correctAnswersIndex is null (exam data not yet mapped)
-   */
-  getVerdictClass(question: any): string {
-    if (question._verdict === 'correct') return 'verdict-correct';
-    if (question._verdict === 'incorrect') return 'verdict-incorrect';
-    if (question._verdict === 'unattempted') return 'verdict-unattempted';
-    if (question._verdict === 'unmapped') return 'verdict-unmapped';
-    // Fallback: treat as unattempted
-    return 'verdict-unattempted';
-  }
-
-  getVerdictText(question: any): string {
-    return question._verdict ? this.getVerdictLabel(question._verdict) : 'Unattempted';
-  }
-
-  private getVerdictLabel(verdict: string): string {
-    switch (verdict) {
-      case 'correct': return 'Correct';
-      case 'incorrect': return 'Incorrect';
-      case 'unattempted': return 'Unattempted';
-      case 'unmapped': return 'Unmapped';
-      default: return 'Unknown';
-    }
-  }
-
-  /**
-   * Returns the Phosphor icon name for each verdict state.
-   */
-  getVerdictIcon(question: any): string {
-    switch (question._verdict) {
-      case 'correct': return 'check-circle';
-      case 'incorrect': return 'x-circle';
-      case 'unattempted': return 'minus-circle';
-      case 'unmapped': return 'info';
-      default: return 'help-circle';
-    }
-  }
-
-  /**
-   * Sets verdict and visual flags on a question object.
-   */
-  private setQuestionVerdict(question: any): void {
-    const correctAnswersIndex = question.correctAnswersIndex;
-    const selectedAnswerIndex = question.selectedAnswerIndex;
-
-    // Case d -> unmapped: no correct answer is mapped for this question yet
-    if (correctAnswersIndex === null || correctAnswersIndex === undefined) {
-      question._verdict = 'unmapped';
-      question._isCorrect = false;
-      question._isIncorrect = false;
-      question._isUnattempted = false;
-      return;
-    }
-
-    // Case c -> unattempted: user did not select anything (null, undefined, or empty array)
-    if (selectedAnswerIndex === null || selectedAnswerIndex === undefined) {
-      question._verdict = 'unattempted';
-      question._isCorrect = false;
-      question._isIncorrect = false;
-      question._isUnattempted = true;
-      return;
-    }
-
-    if (Array.isArray(selectedAnswerIndex) && selectedAnswerIndex.length === 0) {
-      question._verdict = 'unattempted';
-      question._isCorrect = false;
-      question._isIncorrect = false;
-      question._isUnattempted = true;
-      return;
-    }
-
-    // Both are non-null from here — determine correct vs incorrect
-    const isMatch = this.compareAnswers(correctAnswersIndex, selectedAnswerIndex);
-
-    if (isMatch) {
-      question._verdict = 'correct';
-      question._isCorrect = true;
-      question._isIncorrect = false;
-      question._isUnattempted = false;
-    } else {
-      question._verdict = 'incorrect';
-      question._isCorrect = false;
-      question._isIncorrect = true;
-      question._isUnattempted = false;
-    }
-  }
-
-  /**
-   * Compares two answer values for equality, handling both scalar and array formats.
-   */
-  private compareAnswers(correct: any, selected: any): boolean {
-    const correctArr = Array.isArray(correct) ? [...correct].sort() : [correct];
-    const selectedArr = Array.isArray(selected) ? [...selected].sort() : [selected];
-
-    if (correctArr.length !== selectedArr.length) return false;
-
-    for (let i = 0; i < correctArr.length; i++) {
-      if (correctArr[i] !== selectedArr[i]) return false;
-    }
-    return true;
-  }
-
-  // --- Option display helper ---
-  isOptionSelectedByUser(question: any, optionIndex: number): boolean {
-    const selected = question.selectedAnswerIndex;
-    if (selected === null || selected === undefined) return false;
-    if (Array.isArray(selected)) return selected.includes(optionIndex);
-    return selected === optionIndex;
-  }
-
-  isOptionCorrect(question: any, optionIndex: number): boolean {
-    const correct = question.correctAnswersIndex;
-    if (correct === null || correct === undefined) return false;
-    if (Array.isArray(correct)) return correct.includes(optionIndex);
-    return correct === optionIndex;
-  }
-
-  getOptionLetter(index: number): string {
-    return String.fromCharCode(65 + index);
-  }
-
-  // --- Math Sanitizer ---
-  sanitizeMath(text: string | null | undefined): string {
-    if (!text) return '';
-    return text.replace(/\$\$/g, '$');
+  setActiveQuestion(index: number): void {
+    if (!this.questions[index]) return;
+    this.activeQuestionIndex = index;
+    if (this.directoryOpen) this.directoryToggle?.nativeElement.focus({ preventScroll: true });
+    this.directoryOpen = false;
+    this.questionBody?.nativeElement.scrollTo(0, 0);
+    this.detailDialog.nativeElement.querySelector<HTMLElement>('[data-question="' + index + '"]')
+      ?.scrollIntoView({ block: 'nearest' });
   }
 }

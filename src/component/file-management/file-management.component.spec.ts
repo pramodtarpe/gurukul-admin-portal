@@ -1,22 +1,27 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
-import { of } from 'rxjs';
+import { of, throwError } from 'rxjs';
 
 import { CommunicationService } from '../../service/communication/communication.service';
 import { FileManagementComponent } from './file-management.component';
 
 describe('FileManagementComponent', () => {
   let fixture: ComponentFixture<FileManagementComponent>;
+  let communication: jasmine.SpyObj<CommunicationService>;
+  let root: HTMLElement;
 
   beforeEach(async () => {
-    const communication = jasmine.createSpyObj<CommunicationService>('CommunicationService', ['getAllPdfs']);
+    communication = jasmine.createSpyObj<CommunicationService>('CommunicationService', ['getAllPdfs']);
+    const now = Math.floor(Date.now() / 1000);
     communication.getAllPdfs.and.returnValue(of({
       items: [
         { pdfId: 'pdf-1', title: 'Legacy PDF', examType: 'FOREST_BHARTI' },
-        { pdfId: 'pdf-2', title: 'Free PDF', examType: 'FOREST_BHARTI', priceInPaise: 0 },
-        { pdfId: 'pdf-3', title: 'Tier PDF', examType: 'FOREST_BHARTI', priceInPaise: 1000 },
-        { pdfId: 'pdf-4', title: 'Legacy Paid PDF', examType: 'FOREST_BHARTI', priceInPaise: 1250 }
-      ]
+        { pdfId: 'pdf-2', title: 'Free PDF', examType: 'FOREST_BHARTI', priceInPaise: 0, createdDate: now - 120 },
+        { pdfId: 'pdf-3', title: 'Tier PDF', examType: 'FOREST_BHARTI', priceInPaise: 1000, createdDate: now - 3600 },
+        { pdfId: 'pdf-4', title: 'Legacy Paid PDF', examType: 'FOREST_BHARTI', priceInPaise: 1250,
+          createdDate: now - 3 * 86400, fileUrl: 'https://example.com/study.pdf' }
+      ],
+      lastEvaluatedKey: 'next-files'
     }));
 
     await TestBed.configureTestingModule({
@@ -32,7 +37,84 @@ describe('FileManagementComponent', () => {
     .compileComponents();
     
     fixture = TestBed.createComponent(FileManagementComponent);
+    root = fixture.nativeElement;
     fixture.detectChanges();
+  });
+
+  it('shows the upload date and age for each dated PDF without inventing a legacy date', () => {
+    const rows = root.querySelectorAll('tbody tr');
+    expect(rows[0].textContent).toContain('Date unavailable');
+    expect(rows[0].querySelector('time')).toBeNull();
+    expect(Array.from(root.querySelectorAll('time .time-ago'), el => el.textContent?.trim()))
+      .toEqual(['2 minutes ago', '1 hour ago', '3 days ago']);
+    const time = rows[1].querySelector('time')!;
+    expect(time.dateTime).toBe(new Date(fixture.componentInstance.pdfData[1].createdDate! * 1000).toISOString());
+    expect(time.title).toBeTruthy();
+    expect(root.querySelectorAll('tbody a[target="_blank"]').length).toBe(1);
+  });
+
+  it('searches the current page and resets search and pagination when switching categories', () => {
+    const search = root.querySelector('input[type=search]') as HTMLInputElement;
+    search.value = '  LEGACY ';
+    search.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    expect(root.querySelectorAll('tbody tr').length).toBe(2);
+    expect(root.querySelector('footer')?.textContent).toContain('2 of 4 files on this page');
+    expect(communication.getAllPdfs).toHaveBeenCalledTimes(1);
+    root.querySelector<HTMLButtonElement>('[title="Police"]')!.click();
+    fixture.detectChanges();
+    expect(search.value).toBe('');
+    expect(communication.getAllPdfs).toHaveBeenCalledWith('POLICE_BHARTI', undefined);
+    expect(root.querySelector('a.primary')?.getAttribute('href')).toContain('type=POLICE_BHARTI');
+    expect(root.querySelectorAll('tbody tr').length).toBe(4);
+  });
+
+  it('clears a search with no matches and supports the compact category picker', () => {
+    root.querySelector<HTMLElement>('.management-page')!.style.width = '290px';
+    const picker = root.querySelector('select')!;
+    expect(picker.getBoundingClientRect().width).toBeGreaterThan(0);
+    expect(picker.value).toBe('FOREST_BHARTI');
+    const search = root.querySelector('input')!;
+    search.value = 'no such PDF';
+    search.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    expect(root.textContent).toContain('No matches on this page');
+    root.querySelector<HTMLButtonElement>('.state button')!.click();
+    fixture.detectChanges();
+    expect(root.querySelectorAll('tbody tr').length).toBe(4);
+    picker.value = 'FREE';
+    picker.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+    expect(communication.getAllPdfs.calls.mostRecent().args).toEqual(['FREE', undefined]);
+  });
+
+  it('retries the failed page and can return to the previous page', () => {
+    spyOn(console, 'error');
+    communication.getAllPdfs.and.returnValue(throwError(() => new Error('Offline')));
+    root.querySelector<HTMLButtonElement>('[aria-label="Next page"]')!.click();
+    fixture.detectChanges();
+    expect(root.querySelector('[role=alert]')?.textContent).toContain('Couldn’t load files');
+    communication.getAllPdfs.and.returnValue(of({ items: [] }));
+    root.querySelector<HTMLButtonElement>('[role=alert] button')!.click();
+    fixture.detectChanges();
+    expect(communication.getAllPdfs.calls.mostRecent().args).toEqual(['FOREST_BHARTI', 'next-files']);
+    expect(root.textContent).toContain('Page 2');
+    root.querySelector<HTMLButtonElement>('[aria-label="Previous page"]')!.click();
+    fixture.detectChanges();
+    expect(communication.getAllPdfs.calls.mostRecent().args).toEqual(['FOREST_BHARTI', undefined]);
+    expect(root.textContent).toContain('No files in this category');
+  });
+
+  it('keeps long file names, price, dates and actions within the list on narrow and wide screens', () => {
+    const page = root.querySelector<HTMLElement>('.management-page')!;
+    fixture.componentInstance.pdfData[3].title = 'वनरक्षक भरती ' + 'study-material'.repeat(10);
+    fixture.detectChanges();
+    const list = root.querySelector<HTMLElement>('ga-management-list')!;
+    for (const width of [220, 290, 450, 680, 800, 1200]) {
+      page.style.width = width + 'px';
+      expect(list.scrollWidth).withContext('File list width ' + width).toBeLessThanOrEqual(list.clientWidth + 1);
+      expect(root.querySelector('tbody tr:last-child .time-ago')!.getBoundingClientRect().width).toBeGreaterThan(0);
+    }
   });
 
   it('displays the stored PDF price without offering an edit action', () => {
