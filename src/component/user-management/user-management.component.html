@@ -1,588 +1,210 @@
-<div class="user-management-container" [class.is-resizing]="isResizing">
-
-  <!-- =========================
-       HEADER
-       ========================= -->
-  <div class="user-management-header">
-
-    <div class="header-title-block">
+<div class="management-page">
+  <header class="page-header">
+    <div>
       <h2>User Management</h2>
-      <p>View and manage all registered platform users.</p>
+      <p>Browse registered users or find a profile by email.</p>
     </div>
-
-    <!-- Search -->
-    <div class="search-bar">
-      <form
-        (ngSubmit)="onSearchUser()"
-        class="search-form"
-      >
-        <input
-          type="email"
-          [(ngModel)]="searchEmail"
-          name="searchEmail"
-          placeholder="Enter user email to search..."
-          [disabled]="isSearching"
-        />
-
-        <button
-          type="submit"
-          [disabled]="!searchEmail.trim() || isSearching"
-        >
-          <i class="ph ph-magnifying-glass"></i>
-          Search User
-        </button>
-      </form>
-
-      <!-- Search Loader -->
-      <div
-        *ngIf="isSearching"
-        class="search-loader"
-      >
-        <div class="spinner small"></div>
-        <span>Searching user...</span>
-      </div>
-
-      <!-- Search Error -->
-      <div
-        *ngIf="searchError && !isSearching"
-        class="search-error"
-      >
-        <i class="ph ph-warning-circle"></i>
-        {{ searchError }}
-      </div>
-    </div>
-
-    <!-- Clear Search -->
-    <button
-      *ngIf="searchedUser"
-      class="btn-reset-search"
-      (click)="resetSearch()"
-    >
-      <i class="ph ph-x"></i>
-      Clear Search & View All Users
+    <button type="button" class="action refresh" title="Refresh users" (click)="loadUsers()" [disabled]="isLoading">
+      <i class="ph ph-arrows-clockwise" aria-hidden="true"></i>Refresh
     </button>
+  </header>
 
-  </div>
-
-
-  <!-- ==========================================
-       SINGLE SEARCHED USER PROFILE
-       ========================================== -->
-  <div
-    class="table-card user-detail-card"
-    *ngIf="searchedUser"
-  >
-
-    <div class="user-profile-detail">
-
-      <!-- Profile Header -->
-      <div class="profile-hero">
-
-        <!-- Large Avatar -->
-        <div
-          class="profile-avatar-large"
-          [class.has-placeholder]="
-            !searchedUser.profilePictureUrl ||
-            searchedUser.profilePictureUrl === 'null'
-          "
-        >
-
-          <img
-            *ngIf="
-              searchedUser.profilePictureUrl &&
-              searchedUser.profilePictureUrl !== 'null'
-            "
-            [src]="searchedUser.profilePictureUrl"
-            (error)="onImageError(searchedUser)"
-            alt="Profile"
-          />
-
-          <span
-            *ngIf="
-              !searchedUser.profilePictureUrl ||
-              searchedUser.profilePictureUrl === 'null'
-            "
-          >
-            {{
-              getInitials(
-                searchedUser.name,
-                searchedUser.email
-              )
-            }}
-          </span>
-
+  <section class="directory" aria-labelledby="directory-title">
+    <div class="toolbar">
+      <h3 #directoryTitle id="directory-title" tabindex="-1">
+        <i class="ph ph-users-three" aria-hidden="true"></i>All users
+      </h3>
+      <form role="search" aria-label="Find a user by email" (ngSubmit)="query.focus(); onSearchUser()">
+        <div class="search-field">
+          <i class="ph ph-magnifying-glass" aria-hidden="true"></i>
+          <input #query type="email" name="email" autocomplete="off" placeholder="Search by email"
+            aria-label="User email address" [ngModel]="searchEmail" (ngModelChange)="updateSearch($event)"
+            [attr.aria-describedby]="searchError ? 'search-error' : null"
+            (keydown.escape)="updateSearch('')">
+          @if (searchEmail || searchError) {
+            <button type="button" class="icon-btn" aria-label="Clear search" title="Clear search"
+              (click)="updateSearch(''); query.focus()">
+              <i class="ph ph-x" aria-hidden="true"></i>
+            </button>
+          }
         </div>
-
-        <!-- User Identity -->
-        <div class="profile-identity">
-
-          <span class="profile-eyebrow">
-            <i class="ph ph-user-circle"></i>
-            User profile
-          </span>
-
-          <h3>
-            {{ searchedUser.name || 'Unknown' }}
-          </h3>
-
-          <p>
-            {{ searchedUser.email }}
-          </p>
-
-        </div>
-
-      </div>
-
-
-      <!-- Profile Information -->
-      <div class="profile-info-grid">
-
-        <!-- Name -->
-        <div class="info-item">
-
-          <div class="info-icon">
-            <i class="ph ph-identification-card"></i>
-          </div>
-
-          <div class="info-content">
-            <label>Name</label>
-
-            <strong>
-              {{ searchedUser.name || 'Unknown' }}
-            </strong>
-          </div>
-
-        </div>
-
-
-        <!-- Email -->
-        <div class="info-item">
-
-          <div class="info-icon">
-            <i class="ph ph-envelope-simple"></i>
-          </div>
-
-          <div class="info-content">
-            <label>Email Address</label>
-
-            <span class="breakable-text">
-              {{ searchedUser.email }}
-            </span>
-          </div>
-
-        </div>
-
-
-        <!-- Phone -->
-        <div class="info-item">
-
-          <div class="info-icon">
-            <i class="ph ph-phone"></i>
-          </div>
-
-          <div class="info-content">
-            <label>Phone Number</label>
-
-            <span *ngIf="searchedUser.phoneNumber">
-              {{ searchedUser.phoneNumber }}
-            </span>
-
-            <span
-              class="muted-text"
-              *ngIf="!searchedUser.phoneNumber"
-            >
-              Not provided
-            </span>
-          </div>
-
-        </div>
-
-
-        <!-- Joined Date & Time -->
-        <div class="info-item">
-
-          <div class="info-icon">
-            <i class="ph ph-calendar-check"></i>
-          </div>
-
-          <div class="info-content">
-            <label>Joined</label>
-
-            <span
-              *ngIf="searchedUser.accountCreatedDate"
-              class="joined-detail"
-            >
-              {{
-                searchedUser.accountCreatedDate * 1000
-                  | date:'dd MMM yyyy, hh:mm a':'+0530'
-              }}
-
-              <small>IST</small>
-            </span>
-
-            <span
-              class="muted-text"
-              *ngIf="!searchedUser.accountCreatedDate"
-            >
-              Not available
-            </span>
-
-          </div>
-
-        </div>
-
-      </div>
-
-
-      <!-- Profile Actions -->
-      <div class="profile-actions">
-
-        <button
-          class="btn-back"
-          (click)="resetSearch()"
-        >
-          <i class="ph ph-arrow-left"></i>
-          Back to User List
+        <button type="submit" class="action primary" [disabled]="isSearching" aria-haspopup="dialog">
+          @if (isSearching) {
+            <i class="ph ph-circle-notch spinner" aria-hidden="true"></i>Searching…
+          } @else {
+            Search
+          }
         </button>
+        @if (searchError) {
+          <span class="search-error" id="search-error" role="alert">
+            <i class="ph ph-warning-circle" aria-hidden="true"></i>{{ searchError }}
+          </span>
+        }
+      </form>
+    </div>
 
+    @if (isLoading) {
+      <div class="state" role="status">
+        <i class="ph ph-circle-notch spinner" aria-hidden="true"></i>Loading users…
       </div>
-
-    </div>
-
-  </div>
-
-
-  <!-- ==========================================
-       ALL USERS TABLE
-       ========================================== -->
-  <div
-    class="table-card"
-    *ngIf="!searchedUser"
-  >
-
-    <!-- Loading -->
-    <div
-      class="loader-wrapper"
-      *ngIf="isLoading"
-    >
-      <div class="spinner"></div>
-
-      <p>
-        Fetching user records...
-      </p>
-    </div>
-
-
-    <!-- Table -->
-    <div
-      class="table-responsive"
-      *ngIf="!isLoading"
-    >
-
-      <table
-        class="data-table"
-        *ngIf="hasUsers()"
-      >
-
-        <!-- =====================
-             TABLE HEADER
-             ===================== -->
+    } @else if (loadFailed) {
+      <div class="state" role="alert">
+        <i class="ph ph-warning-circle" aria-hidden="true"></i>
+        <strong>Couldn’t load users</strong>
+        <button type="button" class="action" (click)="loadUsers()">Try again</button>
+      </div>
+    } @else if (!users.length) {
+      <div class="state" role="status">
+        <i class="ph ph-user-list" aria-hidden="true"></i>
+        <strong>{{ history.length || nextCursor ? 'No users on this page' : 'No registered users yet' }}</strong>
+        <span>{{ history.length || nextCursor ? 'Try another page.' : 'New registrations will appear here.' }}</span>
+      </div>
+    } @else {
+      <table #directoryTable aria-label="Registered users">
         <thead>
           <tr>
-
-            <!-- Serial Number -->
-            <th class="sr-no-column">
-              Sr. No.
-            </th>
-
-
-            <!-- Name -->
-            <th #thName>
-              Name
-
-              <div
-                class="resizer"
-                (mousedown)="onResizeStart($event, thName)"
-              ></div>
-            </th>
-
-
-            <!-- Email -->
-            <th #thEmail>
-              Email Address
-
-              <div
-                class="resizer"
-                (mousedown)="onResizeStart($event, thEmail)"
-              ></div>
-            </th>
-
-
-            <!-- Phone -->
-            <th #thPhone>
-              Phone Number
-
-              <div
-                class="resizer"
-                (mousedown)="onResizeStart($event, thPhone)"
-              ></div>
-            </th>
-
-
-            <!-- Joined -->
-            <th #thDate>
-              Joined Date
-            </th>
-
+            <th scope="col" class="number" aria-label="Serial number">#</th>
+            @for (column of columns; track column.label; let i = $index) {
+              <th scope="col" [style.width.%]="column.width">
+                {{ column.label }}
+                @if (!$last) {
+                  <span class="resizer" role="separator" tabindex="0" aria-orientation="vertical"
+                    [attr.aria-label]="'Resize ' + column.label + ' column'"
+                    [attr.aria-valuenow]="column.width" [attr.aria-valuemin]="column.min"
+                    [attr.aria-valuemax]="column.width + columns[i + 1].width - columns[i + 1].min"
+                    (pointerdown)="startResize($event, directoryTable, i)" (pointermove)="moveResize($event, i)"
+                    (keydown.arrowleft)="resize(i, column.width - 1); $event.preventDefault()"
+                    (keydown.arrowright)="resize(i, column.width + 1); $event.preventDefault()"></span>
+                }
+              </th>
+            }
+            <th scope="col" class="actions-column">Actions</th>
           </tr>
         </thead>
-
-
-        <!-- =====================
-             TABLE BODY
-             ===================== -->
         <tbody>
-
-          <tr
-            *ngFor="
-              let user of userData;
-              let i = index
-            "
-          >
-
-            <!-- =====================
-                 SERIAL NUMBER
-                 ===================== -->
-            <td class="sr-no-cell">
-              {{
-                (currentPage * pageSize) + i + 1
-              }}
-            </td>
-
-
-            <!-- =====================
-                 USER NAME
-                 ===================== -->
-            <td class="name-cell">
-
-              <div class="user-profile-block">
-
-                <!-- Profile Image -->
-                <div
-                  *ngIf="
-                    user.profilePictureUrl &&
-                    user.profilePictureUrl !== 'null'
-                  "
-                  class="avatar-container"
-                >
-
-                  <img
-                    [src]="user.profilePictureUrl"
-                    (error)="onImageError(user)"
-                    alt="Profile"
-                    class="avatar-img"
-                  />
-
+          @for (user of users; track user) {
+            <tr>
+              <td class="number">{{ page.offset + $index + 1 }}</td>
+              <td class="identity">
+                <div class="item">
+                  <ng-container *ngTemplateOutlet="avatar; context: { $implicit: user }"></ng-container>
+                  <span class="item-title" [title]="user.name">{{ user.name }}</span>
                 </div>
-
-
-                <!-- Avatar Initial -->
-                <div
-                  *ngIf="
-                    !user.profilePictureUrl ||
-                    user.profilePictureUrl === 'null'
-                  "
-                  class="avatar-placeholder"
-                >
-                  {{
-                    getInitials(
-                      user.name,
-                      user.email
-                    )
-                  }}
-                </div>
-
-
-                <!-- Name -->
-                <span
-                  class="fw-bold truncate-text"
-                  [title]="user.name"
-                >
-                  {{ user.name || 'Unknown' }}
-                </span>
-
-              </div>
-
-            </td>
-
-
-            <!-- =====================
-                 EMAIL
-                 ===================== -->
-            <td>
-
-              <span
-                class="truncate-text"
-                [title]="user.email"
-              >
-                {{ user.email }}
-              </span>
-
-            </td>
-
-
-            <!-- =====================
-                 PHONE NUMBER
-                 ===================== -->
-            <td>
-
-              <div
-                class="phone-cell-wrapper"
-                *ngIf="user.phoneNumber"
-              >
-
-                <span
-                  class="phone-text"
-                  [class.blurred-text]="
-                    !isPhoneVisible(user.email)
-                  "
-                >
-                  {{ user.phoneNumber }}
-                </span>
-
-
-                <button
-                  class="icon-btn"
-                  (click)="togglePhoneVisibility(user.email)"
-                  title="Toggle visibility"
-                >
-                  <i
-                    class="ph"
-                    [ngClass]="
-                      isPhoneVisible(user.email)
-                        ? 'ph-eye-slash'
-                        : 'ph-eye'
-                    "
-                  ></i>
+              </td>
+              <td class="email">
+                <span [title]="user.email || ''">{{ user.email || 'Not provided' }}</span>
+              </td>
+              <td class="contact">
+                <span class="mobile-label">Phone</span>
+                <ng-container *ngTemplateOutlet="phone; context: { $implicit: user }"></ng-container>
+              </td>
+              <td class="joined">
+                <span class="mobile-label">Joined</span>
+                @if (user.accountCreatedDate) {
+                  <span class="date">
+                    {{ user.accountCreatedDate * 1000 | date:'dd MMM yyyy':'+0530' }}
+                    <small>{{ user.accountCreatedDate * 1000 | date:'hh:mm a':'+0530' }} IST</small>
+                  </span>
+                } @else {
+                  <span class="muted">Not available</span>
+                }
+              </td>
+              <td class="actions-cell">
+                <button type="button" class="profile-btn" (click)="openProfile(user)" aria-haspopup="dialog"
+                  [attr.aria-label]="'View profile: ' + (user.email || user.name)" title="View profile">
+                  <span>View profile</span><i class="ph ph-caret-right" aria-hidden="true"></i>
                 </button>
-
-              </div>
-
-
-              <span
-                class="muted-text"
-                *ngIf="!user.phoneNumber"
-              >
-                N/A
-              </span>
-
-            </td>
-
-
-            <!-- =====================
-                 JOINED DATE
-                 ===================== -->
-            <td>
-
-              <div
-                class="joined-cell"
-                *ngIf="user.accountCreatedDate"
-              >
-
-                <!-- Date -->
-                <span class="joined-date">
-                  {{
-                    user.accountCreatedDate * 1000
-                      | date:'dd MMM yyyy':'+0530'
-                  }}
-                </span>
-
-
-                <!-- Time -->
-                <span class="joined-time">
-                  {{
-                    user.accountCreatedDate * 1000
-                      | date:'hh:mm a':'+0530'
-                  }}
-                  IST
-                </span>
-
-              </div>
-
-
-              <span
-                class="muted-text"
-                *ngIf="!user.accountCreatedDate"
-              >
-                N/A
-              </span>
-
-            </td>
-
-          </tr>
-
+              </td>
+            </tr>
+          }
         </tbody>
-
       </table>
+    }
 
-
-      <!-- =====================
-           NO USERS
-           ===================== -->
-      <div
-        class="no-data-fallback"
-        *ngIf="!hasUsers()"
-      >
-
-        <p>
-          No users found in the system.
-        </p>
-
-      </div>
-
-    </div>
-
-
-    <!-- ==========================================
-         PAGINATION
-         ========================================== -->
-    <div
-      class="pagination-controls"
-      *ngIf="
-        hasUsers() ||
-        cursorHistory.length > 0
-      "
-    >
-
-      <!-- Previous -->
-      <button
-        class="pagination-btn"
-        (click)="loadPreviousPage()"
-        [disabled]="
-          cursorHistory.length === 0 ||
-          isLoading
-        "
-      >
-        <i class="ph ph-caret-left"></i>
-        Previous
-      </button>
-
-
-      <!-- Next -->
-      <button
-        class="pagination-btn"
-        (click)="loadNextPage()"
-        [disabled]="
-          !nextCursor ||
-          isLoading
-        "
-      >
-        Next
-        <i class="ph ph-caret-right"></i>
-      </button>
-
-    </div>
-
-  </div>
-
+    @if (history.length || users.length || nextCursor) {
+      <footer>
+        <span role="status">
+          @if (users.length) {
+            Showing <strong>{{ page.offset + 1 }}–{{ page.offset + users.length }}</strong>
+          }
+        </span>
+        <nav aria-label="User pages">
+          <button type="button" class="action" aria-label="Previous page" (click)="loadPreviousPage()"
+            [disabled]="!history.length || isLoading">
+            <i class="ph ph-caret-left" aria-hidden="true"></i><span>Previous</span>
+          </button>
+          <span aria-current="page">Page {{ history.length + 1 }}</span>
+          <button type="button" class="action" aria-label="Next page" (click)="loadNextPage()"
+            [disabled]="!nextCursor || isLoading">
+            <span>Next</span><i class="ph ph-caret-right" aria-hidden="true"></i>
+          </button>
+        </nav>
+      </footer>
+    }
+  </section>
 </div>
+
+<dialog #profileDialog aria-label="User profile" (close)="selectedUser = undefined"
+  (click)="$event.target === profileDialog && profileDialog.close()">
+  <button type="button" class="icon-btn close" aria-label="Close profile" autofocus (click)="profileDialog.close()">
+    <i class="ph ph-x" aria-hidden="true"></i>
+  </button>
+  @if (selectedUser; as user) {
+    <header>
+      <ng-container *ngTemplateOutlet="avatar; context: { $implicit: user }"></ng-container>
+      <div>
+        <span>User profile</span>
+        <h3>{{ user.name }}</h3>
+      </div>
+    </header>
+    <dl>
+      <div>
+        <dt><i class="ph ph-envelope-simple" aria-hidden="true"></i>Email address</dt>
+        <dd>{{ user.email || 'Not provided' }}</dd>
+      </div>
+      <div>
+        <dt><i class="ph ph-phone" aria-hidden="true"></i>Phone number</dt>
+        <dd><ng-container *ngTemplateOutlet="phone; context: { $implicit: user }"></ng-container></dd>
+      </div>
+      <div>
+        <dt><i class="ph ph-calendar-blank" aria-hidden="true"></i>Joined</dt>
+        <dd>
+          @if (user.accountCreatedDate) {
+            {{ user.accountCreatedDate * 1000 | date:'dd MMM yyyy, hh:mm a':'+0530' }} IST
+          } @else {
+            Not available
+          }
+        </dd>
+      </div>
+    </dl>
+  }
+</dialog>
+
+<ng-template #avatar let-user>
+  <span class="avatar" aria-hidden="true" [attr.data-tone]="user.tone">
+    @if (user.profilePictureUrl && user.profilePictureUrl !== 'null') {
+      <img [src]="user.profilePictureUrl" (error)="user.profilePictureUrl = null" alt="" loading="lazy">
+    } @else {
+      {{ user.initials }}
+    }
+  </span>
+</ng-template>
+
+<ng-template #phone let-user>
+  @if (user.phoneNumber) {
+    <span class="phone">
+      @if (user.phoneVisible) {
+        <span>{{ user.phoneNumber }}</span>
+      } @else {
+        <span class="mask" aria-hidden="true">•••• ••• •••</span>
+      }
+      <button type="button" class="icon-btn" (click)="user.phoneVisible = !user.phoneVisible"
+        [title]="user.phoneVisible ? 'Hide phone number' : 'Show phone number'"
+        [attr.aria-label]="(user.phoneVisible ? 'Hide phone number for ' : 'Show phone number for ') + user.name">
+        <i class="ph" [class.ph-eye]="!user.phoneVisible" [class.ph-eye-slash]="user.phoneVisible" aria-hidden="true"></i>
+      </button>
+    </span>
+  } @else {
+    <span class="muted">Not provided</span>
+  }
+</ng-template>

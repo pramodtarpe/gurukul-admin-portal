@@ -1,218 +1,176 @@
-import { Component, OnInit, HostListener } from '@angular/core';
 import { CommonModule } from '@angular/common';
+import { Component, DestroyRef, ElementRef, inject, OnInit, ViewChild } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
+import { Subscription } from 'rxjs';
 import { CommunicationService } from '../../service/communication/communication.service';
+
+interface Profile {
+  userId?: string;
+  email?: string;
+  name?: string;
+  phoneNumber?: string;
+  profilePictureUrl?: string | null;
+  accountCreatedDate?: number;
+}
+
+interface Page {
+  cursor?: string;
+  offset: number;
+}
+
+function userView(profile: Profile) {
+  const name = profile.name?.trim();
+  const parts = name && name.toLowerCase() !== 'unknown' ? name.split(/\s+/) : [];
+  const first = parts[0] || profile.email || '?';
+  const last = parts.length > 1 ? parts[parts.length - 1] : '';
+
+  return {
+    ...profile,
+    name: name || 'Unknown user',
+    initials: (first.charAt(0) + last.charAt(0)).toUpperCase(),
+    tone: (profile.email || first).toLowerCase().charCodeAt(0) % 5,
+    phoneVisible: false
+  };
+}
 
 @Component({
   selector: 'ga-user-management',
   standalone: true,
   imports: [CommonModule, FormsModule],
-  providers: [CommunicationService],
   templateUrl: './user-management.component.html',
   styleUrl: './user-management.component.scss'
 })
 export class UserManagementComponent implements OnInit {
-  userData: any[] = [];
-  isLoading: boolean = false;
+  @ViewChild('profileDialog') private profileDialog!: ElementRef<HTMLDialogElement>;
+  @ViewChild('directoryTitle') private directoryTitle!: ElementRef<HTMLElement>;
+  private readonly service = inject(CommunicationService);
+  private readonly destroyRef = inject(DestroyRef);
+  private searchRequest?: Subscription;
 
-  // --- Search State ---
-  searchEmail: string = '';
-  searchedUser: any = null;
-  isSearching: boolean = false;
-  searchError: string | null = null;
+  users: ReturnType<typeof userView>[] = [];
+  selectedUser?: ReturnType<typeof userView>;
+  isLoading = false;
+  loadFailed = false;
+  page: Page = { offset: 0 };
+  readonly history: Page[] = [];
+  nextCursor?: string;
 
-  // --- Pagination State Architecture ---
-  currentCursor: string | null = null;
-  nextCursor: string | null = null;
-  cursorHistory: string[] = [];
-
-  // Frontend-only serial number state.
-  // pageSize is detected from the first API response, so the backend
-  // does not need to send a serial number or page number.
-  currentPage: number = 0;
-  pageSize: number = 0;
-
-  // --- Privacy State ---
-  visiblePhones: Set<string> = new Set<string>();
-
-  // --- Resizing State ---
-  isResizing = false;
-  currentResizeElement: HTMLElement | null = null;
-  startX = 0;
-  startWidth = 0;
-
-  constructor(private communicationService: CommunicationService) { }
+  searchEmail = '';
+  isSearching = false;
+  searchError = '';
 
   ngOnInit(): void {
-    this.resetPaginationAndLoad();
-  }
-
-  resetPaginationAndLoad(): void {
-    this.cursorHistory = [];
-    this.currentCursor = null;
-    this.nextCursor = null;
-    this.currentPage = 0;
-    this.pageSize = 0;
     this.loadUsers();
   }
 
-  loadUsers(cursor?: string | null): void {
+  loadUsers(page: Page = this.page): void {
+    if (this.isLoading) return;
+    if (page !== this.page) {
+      this.page = page;
+      this.directoryTitle.nativeElement.focus();
+    }
     this.isLoading = true;
-    this.visiblePhones.clear();
-
-    this.communicationService.getAllUsers(cursor || undefined).subscribe({
-      next: (response) => {
-        this.userData = response?.items || [];
-
-        // Detect the API page size from the first page. This keeps the
-        // Sr. No. column independent of backend serial-number logic.
-        if (this.currentPage === 0 && this.userData.length > 0) {
-          this.pageSize = this.userData.length;
+    this.loadFailed = false;
+    this.users = [];
+    this.nextCursor = undefined;
+    this.service.getAllUsers(this.page.cursor)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: response => {
+          this.users = (response?.items ?? []).map(userView);
+          this.nextCursor = response?.lastEvaluatedKey;
+          this.isLoading = false;
+        },
+        error: error => {
+          console.error('Error fetching users:', error);
+          this.isLoading = false;
+          this.loadFailed = true;
         }
-
-        this.nextCursor = response?.lastEvaluatedKey || null;
-        this.currentCursor = cursor || null;
-        this.isLoading = false;
-      },
-      error: (error) => {
-        console.error('Error fetching user data:', error);
-        this.isLoading = false;
-      }
-    });
+      });
   }
 
-  // --- Column Resizer Logic ---
-  onResizeStart(event: MouseEvent, element: HTMLElement): void {
-    event.preventDefault(); // Prevents text selection while dragging
-    this.isResizing = true;
-    this.currentResizeElement = element;
-    this.startX = event.pageX;
-    this.startWidth = element.offsetWidth;
-  }
-
-  @HostListener('document:mousemove', ['$event'])
-  onMouseMove(event: MouseEvent): void {
-    if (this.isResizing && this.currentResizeElement) {
-      // Calculate new width based on drag distance
-      const newWidth = this.startWidth + (event.pageX - this.startX);
-      // Enforce a minimum width of 100px so it doesn't collapse entirely
-      if (newWidth > 100) {
-        this.currentResizeElement.style.width = `${newWidth}px`;
-        this.currentResizeElement.style.minWidth = `${newWidth}px`;
-        this.currentResizeElement.style.maxWidth = `${newWidth}px`;
-      }
-    }
-  }
-
-  @HostListener('document:mouseup')
-  onMouseUp(): void {
-    if (this.isResizing) {
-      this.isResizing = false;
-      this.currentResizeElement = null;
-    }
-  }
-
-  // --- Profile Picture Fallback & Initials ---
-  onImageError(user: any): void {
-    // Reverts to the initials placeholder if the image fails to load
-    user.profilePictureUrl = null;
-  }
-
-  getInitials(name: string, email: string): string {
-    const targetStr = (name && name.trim().toLowerCase() !== 'unknown') ? name.trim() : email;
-    if (!targetStr) return '?';
-
-    // If it's a multi-word name (e.g., "First Last"), extract both initials
-    const parts = targetStr.split(' ');
-    if (parts.length >= 2 && targetStr === name.trim()) {
-      return (parts[0].charAt(0) + parts[parts.length - 1].charAt(0)).toUpperCase();
-    }
-
-    // Otherwise, just return the first letter
-    return targetStr.charAt(0).toUpperCase();
-  }
-
-  // --- Phone Visibility Triggers ---
-  togglePhoneVisibility(email: string): void {
-    if (this.visiblePhones.has(email)) {
-      this.visiblePhones.delete(email);
-    } else {
-      this.visiblePhones.add(email);
-    }
-  }
-
-  isPhoneVisible(email: string): boolean {
-    return this.visiblePhones.has(email);
-  }
-
-  // --- Pagination Triggers ---
   loadNextPage(): void {
-    if (this.nextCursor && !this.isLoading) {
-      this.cursorHistory.push(this.currentCursor || '');
-      this.currentPage++;
-      this.loadUsers(this.nextCursor);
-    }
+    if (!this.nextCursor || this.isLoading) return;
+    // Cursor pages may contain different numbers of records.
+    this.history.push(this.page);
+    this.loadUsers({ cursor: this.nextCursor, offset: this.page.offset + this.users.length });
   }
 
   loadPreviousPage(): void {
-    if (this.cursorHistory.length > 0 && !this.isLoading) {
-      // Safely pop handling TS strict null checks
-      const prevCursor = this.cursorHistory.pop() ?? '';
-
-      if (this.currentPage > 0) {
-        this.currentPage--;
-      }
-
-      this.loadUsers(prevCursor === '' ? null : prevCursor);
-    }
+    if (this.isLoading) return;
+    const previous = this.history.pop();
+    if (previous) this.loadUsers(previous);
   }
 
-  hasUsers(): boolean {
-    return this.userData && this.userData.length > 0;
+  updateSearch(value: string): void {
+    this.searchRequest?.unsubscribe();
+    this.searchEmail = value;
+    this.searchError = '';
+    this.isSearching = false;
   }
 
-  // --- Search User by Email ---
   onSearchUser(): void {
-    if (!this.searchEmail.trim()) {
+    if (this.isSearching) return;
+    const email = this.searchEmail.trim();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      this.searchError = 'Enter a valid email address.';
       return;
     }
-    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/i;
-    if (!emailRegex.test(this.searchEmail.trim())) {
-      this.searchError = 'Please enter a valid email address';
-      return;
-    }
+
+    const notFound = 'No user found with this email address.';
+    this.searchError = '';
     this.isSearching = true;
-    this.searchedUser = null;
-    this.searchError = null;
-    this.communicationService.getUserProfileByEmail(this.searchEmail.trim()).subscribe({
-      next: (response) => {
-        if (response && (response.userId || response.email)) {
-          this.searchedUser = response;
-        } else {
-          this.searchError = 'No user found with this email address';
+    this.searchRequest = this.service.getUserProfileByEmail(email)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (profile: Profile | null) => {
+          this.isSearching = false;
+          if (profile?.email || profile?.userId) {
+            this.openProfile({ ...profile, email: profile.email || email });
+          } else {
+            this.searchError = notFound;
+          }
+        },
+        error: error => {
+          this.isSearching = false;
+          this.searchError = error?.status === 404 ? notFound : 'Couldn’t look up this user. Try again.';
         }
-        // Turn off loader on success
-        this.isSearching = false;
-      },
-      error: (error) => {
-        console.error('Error searching for user:', error);
-        // Handle your 404 specifically
-        if (error?.status === 404) {
-          this.searchError = 'No user found with this email address';
-        } else {
-          this.searchError = 'An error occurred while searching. Please try again.';
-        }
-        // CRITICAL FIX: Turn off loader on error so it doesn't spin forever
-        this.isSearching = false;
-      }
-      // Note: We removed the 'complete' block as it is safer to handle state in next/error
-    });
+      });
   }
 
-  resetSearch(): void {
-    this.searchEmail = '';
-    this.searchedUser = null;
-    this.searchError = null;
+  openProfile(profile: Profile): void {
+    if (this.isSearching) this.updateSearch(this.searchEmail);
+    // The dialog has its own visibility toggle; revealing a number here never exposes it in the list.
+    this.selectedUser = userView(profile);
+    this.profileDialog.nativeElement.showModal();
   }
 
+  // Resize adjacent columns as a pair so the table always fits the workspace.
+  readonly columns = [
+    { label: 'Name', width: 22, min: 14 },
+    { label: 'Email address', width: 27, min: 15 },
+    { label: 'Phone number', width: 19, min: 17 },
+    { label: 'Joined', width: 14, min: 12 }
+  ];
+  private drag?: { x: number; width: number; tableWidth: number };
+
+  startResize(event: PointerEvent, table: HTMLTableElement, index: number): void {
+    if (event.button !== 0) return;
+    (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
+    this.drag = { x: event.clientX, width: this.columns[index].width, tableWidth: table.offsetWidth };
+  }
+
+  moveResize(event: PointerEvent, index: number): void {
+    if (!this.drag || !(event.currentTarget as HTMLElement).hasPointerCapture(event.pointerId)) return;
+    this.resize(index, this.drag.width + (event.clientX - this.drag.x) * 100 / this.drag.tableWidth);
+  }
+
+  resize(index: number, width: number): void {
+    const left = this.columns[index];
+    const right = this.columns[index + 1];
+    const total = left.width + right.width;
+    left.width = Math.min(total - right.min, Math.max(left.min, width));
+    right.width = total - left.width;
+  }
 }
