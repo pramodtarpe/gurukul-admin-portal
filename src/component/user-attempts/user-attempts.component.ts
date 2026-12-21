@@ -121,6 +121,7 @@ export class UserAttemptsComponent implements OnInit, AfterViewInit, OnDestroy {
   currentCursor: string | null = null;
   nextCursor: string | null = null;
   cursorHistory: (string | null)[] = [];
+  pageDirection: 'next' | 'previous' | null = null;
 
   private readonly profileCache = new Map<string, Profile>();
   private profileRequest?: Subscription;
@@ -196,12 +197,14 @@ export class UserAttemptsComponent implements OnInit, AfterViewInit, OnDestroy {
 
   loadNextPage(): void {
     if (!this.nextCursor || this.isLoading || this.listFailed) return;
+    this.pageDirection = 'next';
     this.cursorHistory.push(this.currentCursor);
     this.loadAttempts(this.nextCursor);
   }
 
   loadPreviousPage(): void {
     if (!this.cursorHistory.length || this.isLoading) return;
+    this.pageDirection = 'previous';
     this.loadAttempts(this.cursorHistory.pop() ?? null);
   }
 

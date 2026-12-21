@@ -4,6 +4,12 @@ import { Observable } from 'rxjs';
 import { environment } from '../../environments/environment';
 import type { PriceTier } from '../../app/models/price-tier';
 
+export interface DashboardStats {
+  totalUsers: number;
+  totalExams: number;
+  totalPdfs: number;
+}
+
 @Injectable({
   providedIn: 'root'
 })
@@ -134,8 +140,8 @@ export class CommunicationService {
   }
 
   // --- DASHBOARD STATS API ---
-  getDashboardStats(): Observable<{ totalUsers: number; totalExams: number; totalPdfs: number }> {
-    return this.http.get<any>(`${environment.apiBase}/api/admin/dashboard/stats`);
+  getDashboardStats(): Observable<DashboardStats> {
+    return this.http.get<DashboardStats>(`${environment.apiBase}/api/admin/dashboard/stats`);
   }
 
   // --- NEWS MANAGEMENT APIs ---

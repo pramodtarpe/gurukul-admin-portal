@@ -1,14 +1,87 @@
-<div class="dashboard-container">
-  <div class="dashboard-header">
-    <h2>Dashboard Overview</h2>
-    <p>Welcome back! Here is what's happening with your platform today.</p>
-  </div>
+<div class="dashboard">
+  <header class="overview">
+    <h2>Dashboard overview</h2>
+    <p><i class="ph ph-clock" aria-hidden="true"></i>Totals update every 6 hours</p>
+  </header>
 
-  <div class="tiles-container">
-    @for (tile of tiles; track tile.title) {
-      <ga-stat-tile [data]="tile" [isLoading]="loadingStates[$index]"></ga-stat-tile>
+  <section class="totals" aria-label="Academy totals" [attr.aria-busy]="loadingStats">
+    <ga-stat-tile label="Total users" artwork="users" link="/users" action="Manage users"
+      [value]="stats?.totalUsers" [isLoading]="loadingStats" />
+    <ga-stat-tile label="Total exams" artwork="exams" link="/exam" action="Manage exams"
+      [value]="stats?.totalExams" [isLoading]="loadingStats" />
+    <ga-stat-tile label="Total PDFs" artwork="pdfs" link="/file" action="Manage files"
+      [value]="stats?.totalPdfs" [isLoading]="loadingStats" />
+    @if (!loadingStats && !stats) {
+      <div class="error" role="alert">
+        <i class="ph ph-warning-circle" aria-hidden="true"></i>Couldn’t load totals.
+        <button type="button" (click)="fetchDashboardStats()">Try again</button>
+      </div>
     }
-  </div>
+  </section>
 
-  <p class="disclaimer">This data is updated every 6 hours and is not real-time.</p>
+  <nav class="panel actions" aria-labelledby="actions-heading">
+    <header><h3 id="actions-heading">Quick actions</h3></header>
+    <div class="action-list">
+      @for (action of actions; track action.path) {
+        <a [routerLink]="action.path" [queryParams]="action.query">
+          <i class="ph action-icon" [class]="action.icon" aria-hidden="true"></i>
+          <span>
+            <strong>{{ action.label }}</strong>
+            <small>{{ action.description }}</small>
+          </span>
+          <i class="ph ph-caret-right" aria-hidden="true"></i>
+        </a>
+      }
+    </div>
+  </nav>
+
+  <section class="panel news" aria-labelledby="news-heading">
+    <header>
+      <h3 id="news-heading">Recent news</h3>
+      <a routerLink="/news" aria-label="View all news">View all<i class="ph ph-arrow-right" aria-hidden="true"></i></a>
+    </header>
+    @if (loadingNews) {
+      <div class="state" role="status">
+        <i class="ph ph-circle-notch spinner" aria-hidden="true"></i>Loading news…
+      </div>
+    } @else if (!news) {
+      <div class="state" role="alert">
+        <i class="ph ph-warning-circle" aria-hidden="true"></i>
+        Couldn’t load news.
+        <button type="button" (click)="loadNews()">Try again</button>
+      </div>
+    } @else if (!news.length) {
+      <div class="state" role="status">
+        <i class="ph ph-newspaper" aria-hidden="true"></i>
+        No published news yet
+        <a routerLink="/news">Manage news<i class="ph ph-arrow-right" aria-hidden="true"></i></a>
+      </div>
+    } @else {
+      <ul>
+        @for (item of news; track item.newsId) {
+          <li>
+            <span class="thumbnail" aria-hidden="true">
+              <i class="ph ph-newspaper"></i>
+              @if (item.imageUrls && item.imageUrls[0]; as cover) {
+                <img #image [src]="cover" alt="" loading="lazy" (error)="image.hidden = true">
+              }
+            </span>
+            <div>
+              <strong [title]="item.title">{{ item.title }}</strong>
+              <small>
+                @if (item.createdDate) {
+                  {{ item.createdDate * 1000 | date:'d MMM y, h:mm a' }}
+                } @else {
+                  Date unavailable
+                }
+                @if (item.imageUrls && item.imageUrls.length > 1) {
+                  <span><i class="ph ph-images" aria-hidden="true"></i>{{ item.imageUrls.length }} images</span>
+                }
+              </small>
+            </div>
+          </li>
+        }
+      </ul>
+    }
+  </section>
 </div>

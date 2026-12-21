@@ -1,91 +1,60 @@
-import { Component, OnInit } from '@angular/core';
-import { NgFor, CommonModule } from '@angular/common';
-import { CommunicationService } from '../../service/communication/communication.service';
-import { StatTileComponent, StatTileData } from '../stat-tile/stat-tile.component';
+import { DatePipe } from '@angular/common';
+import { Component, DestroyRef, inject, OnInit } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { RouterLink } from '@angular/router';
+import { INewsItem, INewsListResponse } from '../../app/models/news.model';
+import { CommunicationService, DashboardStats } from '../../service/communication/communication.service';
+import { StatTileComponent } from '../stat-tile/stat-tile.component';
 
 @Component({
   selector: 'ga-admin-home',
   standalone: true,
-  imports: [StatTileComponent, NgFor],
+  imports: [DatePipe, RouterLink, StatTileComponent],
   templateUrl: './admin-home.component.html',
   styleUrl: './admin-home.component.scss'
 })
 export class AdminHomeComponent implements OnInit {
-  tiles: StatTileData[] = [];
-  loadingStates: boolean[] = [];
-  loading = true;
+  private readonly service = inject(CommunicationService);
+  private readonly destroyRef = inject(DestroyRef);
 
-  constructor(
-    private communicationService: CommunicationService
-  ) {}
+  readonly actions = [
+    // Opening a fresh builder without loadDraft would discard an existing draft.
+    { label: 'Exam builder', description: 'Create an exam or resume a draft', icon: 'ph-exam',
+      path: '/create-exam', query: { loadDraft: 'true' } },
+    { label: 'Upload PDF', description: 'Add study material', icon: 'ph-upload-simple', path: '/upload-file' },
+    { label: 'Manage banners', description: 'Update the app carousel', icon: 'ph-images', path: '/ads' },
+    { label: 'Maintenance mode', description: 'Check or change app access', icon: 'ph-wrench', path: '/maintenance' }
+  ];
+
+  stats?: DashboardStats;
+  news?: INewsItem[];
+  loadingStats = false;
+  loadingNews = false;
 
   ngOnInit(): void {
     this.fetchDashboardStats();
+    this.loadNews();
   }
 
   fetchDashboardStats(): void {
-    this.loading = true;
-
-    // Create placeholder tiles with spinner state
-    const placeholders: StatTileData[] = [
-      { title: 'Total Users', value: '', icon: '\uD83D\uDC65', bgColor: '#e0f2fe' },
-      { title: 'Total Exams', value: '', icon: '\uD83D\uDCD6', bgColor: '#fef3c7' },
-      { title: 'Total PDFs', value: '', icon: '\uD83D\uDCC4', bgColor: '#fce7f3' }
-    ];
-
-    this.tiles = placeholders;
-    this.loadingStates = [true, true, true];
-
-    const startTime = Date.now();
-    const minLoadingMs = 1000; // Minimum 1 second loading time
-
-    this.communicationService.getDashboardStats().subscribe({
-      next: (response) => {
-        const elapsed = Date.now() - startTime;
-        const remainingTime = Math.max(0, minLoadingMs - elapsed);
-
-        setTimeout(() => {
-          this.tiles = [
-            {
-              title: 'Total Users',
-              value: response.totalUsers ?? 0,
-              icon: '\uD83D\uDC65', // 👥
-              bgColor: '#e0f2fe'
-            },
-            {
-              title: 'Total Exams',
-              value: response.totalExams ?? 0,
-              icon: '\uD83D\uDCD6', // 📖
-              bgColor: '#fef3c7'
-            },
-            {
-              title: 'Total PDFs',
-              value: response.totalPdfs ?? 0,
-              icon: '\uD83D\uDCC4', // 📄
-              bgColor: '#fce7f3'
-            }
-          ];
-
-          this.loadingStates = [false, false, false];
-          this.loading = false;
-        }, remainingTime);
+    this.loadingStats = true;
+    this.service.getDashboardStats().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: stats => {
+        this.stats = stats;
+        this.loadingStats = false;
       },
-      error: (error) => {
-        console.error('Failed to fetch dashboard stats:', error);
+      error: () => this.loadingStats = false
+    });
+  }
 
-        const elapsed = Date.now() - startTime;
-        const remainingTime = Math.max(0, minLoadingMs - elapsed);
-
-        setTimeout(() => {
-          this.tiles = [
-            { title: 'Total Users', value: 0, icon: '\uD83D\uDC65', bgColor: '#e0f2fe' },
-            { title: 'Total Exams', value: 0, icon: '\uD83D\uDCD6', bgColor: '#fef3c7' },
-            { title: 'Total PDFs', value: 0, icon: '\uD83D\uDCC4', bgColor: '#fce7f3' }
-          ];
-          this.loadingStates = [false, false, false];
-          this.loading = false;
-        }, remainingTime);
-      }
+  loadNews(): void {
+    this.loadingNews = true;
+    this.service.getAllPublicNews(4).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: (response: INewsListResponse) => {
+        this.news = response?.items ?? [];
+        this.loadingNews = false;
+      },
+      error: () => this.loadingNews = false
     });
   }
 }

@@ -1,216 +1,149 @@
-// src/component/ads-management/ads-management.component.ts
-import { ChangeDetectorRef, Component, NgZone, OnInit } from '@angular/core';
+import { Component, DestroyRef, inject, OnInit } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { finalize, map, switchMap } from 'rxjs';
 import { CommunicationService } from '../../service/communication/communication.service';
-import { CommonModule } from '@angular/common';
 import { NotificationService } from '../../service/notification.service';
 
-export interface ICarouselImageSlot {
+interface CarouselSlot {
   index: number;
   imageUrl: string | null;
-  file: File | null;
-  previewUrl: string | null;
-  uploading: boolean;
-  uploaded: boolean;
-  progress: number;
+  previewUrl?: string;
+  previewFailed?: boolean;
   removing?: boolean;
 }
 
 @Component({
   selector: 'ga-ads-management',
   standalone: true,
-  imports: [CommonModule],
   templateUrl: './ads-management.component.html',
-  styleUrls: ['./ads-management.component.scss']
+  styleUrl: './ads-management.component.scss'
 })
 export class AdsManagementComponent implements OnInit {
-  imageSlots: ICarouselImageSlot[] = [];
-  maxImages: number = 5;
-  isLoadingBanners: boolean = false;
+  private readonly service = inject(CommunicationService);
+  private readonly notifications = inject(NotificationService);
+  private readonly destroyRef = inject(DestroyRef);
 
-  hasLoadedImages(): boolean {
-    return this.imageSlots.some(s => s.imageUrl !== null);
+  readonly maxImages = 5;
+  readonly imageSlots: CarouselSlot[] = Array.from({ length: this.maxImages }, (_, index) => ({
+    index, imageUrl: null
+  }));
+
+  isLoadingBanners = false;
+  loadFailed = false;
+  activeIndex = 0;
+  uploadIndex = 0;
+  removalIndex = 0;
+
+  get liveCount(): number {
+    return this.imageSlots.filter(slot => slot.imageUrl).length;
   }
 
-  constructor(
-    private communicationService: CommunicationService,
-    private notificationService: NotificationService,
-    private cdr: ChangeDetectorRef,
-    private ngZone: NgZone
-  ) {}
+  get banners(): CarouselSlot[] {
+    return this.imageSlots.filter(slot => slot.imageUrl || slot.previewUrl);
+  }
+
+  get activeSlot(): CarouselSlot | undefined {
+    const slot = this.imageSlots[this.activeIndex];
+    return slot.imageUrl || slot.previewUrl ? slot : this.banners[0];
+  }
+
+  // Removal compacts the server's list, so don't write to shifting indices.
+  get orderChanging(): boolean {
+    return this.isLoadingBanners || this.imageSlots.some(slot => slot.removing);
+  }
+
+  get busy(): boolean {
+    return this.orderChanging || this.imageSlots.some(slot => slot.previewUrl);
+  }
 
   ngOnInit(): void {
-    this.initializeSlots();
     this.loadCarouselBanners();
   }
 
-  initializeSlots(): void {
-    this.imageSlots = [];
-    for (let i = 0; i < this.maxImages; i++) {
-      this.imageSlots.push({
-        index: i,
-        imageUrl: null,
-        file: null,
-        previewUrl: null,
-        uploading: false,
-        uploaded: false,
-        progress: 0
-      });
-    }
-  }
-
   loadCarouselBanners(): void {
+    if (this.busy) return;
     this.isLoadingBanners = true;
-    this.communicationService.getCarouselBanners().subscribe({
-      next: (urls) => {
-        // CRITICAL FIX: Loop over all maxImages to guarantee stale data is wiped out
-        for (let i = 0; i < this.maxImages; i++) {
-          if (i < urls.length) {
-            this.imageSlots[i].imageUrl = urls[i];
-            this.imageSlots[i].previewUrl = urls[i];
-            this.imageSlots[i].uploaded = true;
-          } else {
-            // Explicitly clear trailing slots!
-            this.imageSlots[i].imageUrl = null;
-            this.imageSlots[i].previewUrl = null;
-            this.imageSlots[i].uploaded = false;
-          }
-          this.imageSlots[i].removing = false; // Reset removing state
+    this.loadFailed = false;
+    this.service.getCarouselBanners().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: urls => {
+        for (const slot of this.imageSlots) {
+          slot.imageUrl = urls[slot.index] || null;
+          slot.previewFailed = false;
         }
-        
+        this.activeIndex = this.activeSlot?.index ?? 0;
         this.isLoadingBanners = false;
-        this.cdr.detectChanges(); // Ensure UI reflects the change immediately
       },
-      error: (error) => {
-        console.error('Error fetching carousel banners:', error);
+      error: () => {
         this.isLoadingBanners = false;
-        this.notificationService.showError('Failed to load carousel images.');
+        this.loadFailed = true;
       }
     });
   }
 
-  onFileSelected(event: any, index: number): void {
-    const file = event.target.files[0];
-    if (!file) return;
+  movePreview(step: number): void {
+    const banners = this.banners;
+    if (banners.length < 2) return;
+    const current = banners.findIndex(slot => slot.index === this.activeSlot?.index);
+    this.activeIndex = banners[(current + step + banners.length) % banners.length].index;
+  }
+
+  onFileSelected(event: Event, index: number): void {
+    const input = event.target as HTMLInputElement;
+    const file = input.files?.[0];
+    input.value = '';
+    const slot = this.imageSlots[index];
+    if (!file || this.loadFailed || this.orderChanging || slot.previewUrl) return;
 
     if (!file.type.startsWith('image/')) {
-      this.notificationService.showError('Please select a valid image file.');
+      this.notifications.showError('Please select a valid image file.');
+      return;
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      this.notifications.showError(`File "${file.name}" exceeds the 5 MB limit.`);
       return;
     }
 
-    const maxSize = 5 * 1024 * 1024; // 5MB max
-    if (file.size > maxSize) {
-      this.notificationService.showError(`File "${file.name}" exceeds 5MB limit.`);
-      return;
-    }
-
-    this._uploadImage(file, index).finally(() => {
-      event.target.value = '';
+    const preview = URL.createObjectURL(file);
+    slot.previewUrl = preview;
+    slot.previewFailed = false;
+    this.activeIndex = index;
+    const fileName = `carousel/images/ADS_${Date.now()}_${Math.random().toString(36).substring(7)}_${file.name.replace(/[^a-zA-Z0-9.]/g, '_')}`;
+    this.service.generateCarouselImagePresignedUrl(fileName, file.type).pipe(
+      switchMap(({ uploadUrl, fileUrl }) => {
+        if (!uploadUrl || !fileUrl) throw new Error('Missing carousel upload or file URL');
+        return this.service.uploadCarouselImageToS3(uploadUrl, file).pipe(
+          switchMap(() => this.service.replaceCarouselImage(index, fileUrl)),
+          map(() => fileUrl)
+        );
+      }),
+      takeUntilDestroyed(this.destroyRef),
+      finalize(() => {
+        URL.revokeObjectURL(preview);
+        slot.previewUrl = undefined;
+        slot.previewFailed = false;
+      })
+    ).subscribe({
+      next: url => {
+        slot.imageUrl = url;
+        this.notifications.showSuccess(`Banner in slot ${index + 1} is live.`);
+      },
+      error: () => this.notifications.showError(`Failed to upload "${file.name}". Please try again.`)
     });
-  }
-
-  private async _uploadImage(file: File, index: number): Promise<void> {
-    const slot = this.imageSlots[index];
-    
-    try {
-      const fileName = `carousel/images/ADS_${Date.now()}_${Math.random().toString(36).substring(7)}_${file.name.replace(/[^a-zA-Z0-9.]/g, '_')}`;
-      
-      const presignedResponse = await new Promise<any>((resolve, reject) => {
-        this.communicationService.generateCarouselImagePresignedUrl(fileName, file.type).subscribe({
-          next: (res) => resolve(res),
-          error: (err) => reject(err)
-        });
-      });
-
-      const uploadUrl = presignedResponse.uploadUrl;
-      const fileUrl = presignedResponse.fileUrl;
-      
-      if (!uploadUrl) {
-        throw new Error('No uploadUrl returned from backend');
-      }
-
-      slot.uploading = true;
-      
-      await new Promise<void>((resolve, reject) => {
-        this.communicationService.uploadCarouselImageToS3(uploadUrl, file).subscribe({
-          next: () => resolve(),
-          error: (err) => reject(err)
-        });
-      });
-
-      await new Promise<void>((resolve, reject) => {
-        this.communicationService.replaceCarouselImage(index, fileUrl).subscribe({
-          next: () => resolve(),
-          error: (err) => reject(err)
-        });
-      });
-
-      this.ngZone.run(() => {
-        slot.file = null;
-        slot.previewUrl = null;
-        slot.imageUrl = fileUrl;
-        slot.uploaded = true;
-        slot.uploading = false;
-        this.notificationService.showSuccess(`Image uploaded to Slot ${index + 1} successfully!`);
-        this.cdr.markForCheck();
-      });
-
-    } catch (error) {
-      console.error('[Ads] Error uploading carousel image:', error);
-      this.ngZone.run(() => {
-        this.notificationService.showError(`Failed to upload "${file.name}". Please try again.`);
-        slot.uploading = false;
-        if (!slot.imageUrl) {
-          slot.file = null;
-          slot.previewUrl = null;
-        }
-        this.cdr.markForCheck();
-      });
-    }
-  }
-
-  canRemove(slot: ICarouselImageSlot): boolean {
-    const hasImage = !!slot.imageUrl || !!slot.previewUrl;
-    return !slot.uploading && !slot.removing && hasImage;
   }
 
   removeImage(index: number): void {
     const slot = this.imageSlots[index];
-    
-    if (slot.uploading || slot.removing) {
-      this.notificationService.showError('Please wait for current operation to finish.');
-      return;
-    }
-
-    // Set removing state for smooth transition
+    if (this.busy || this.loadFailed || !slot.imageUrl) return;
     slot.removing = true;
-    
-    if (slot.previewUrl && !slot.imageUrl) {
-      URL.revokeObjectURL(slot.previewUrl);
-    }
-    
-    this.communicationService.removeCarouselImage(index).subscribe({
+    this.service.removeCarouselImage(index).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: () => {
-        // Automatically fetches and correctly parses the array, 
-        // shifting the images forward and blanking the empty slots.
-        this.loadCarouselBanners();
-        this.notificationService.showSuccess('Image removed successfully.');
-      },
-      error: (error) => {
-        console.error('[Ads] Failed to remove image:', error);
         slot.removing = false;
-        this.notificationService.showError('Failed to remove image. Please try again.');
-      }
-    });
-  }
-
-  onImageError(event: any): void {
-    event.target.style.display = 'none';
-  }
-
-  ngOnDestroy(): void {
-    this.imageSlots.forEach(slot => {
-      if (slot.previewUrl && !slot.imageUrl) {
-        URL.revokeObjectURL(slot.previewUrl);
+        this.loadCarouselBanners();
+        this.notifications.showSuccess('Banner removed.');
+      },
+      error: () => {
+        slot.removing = false;
+        this.notifications.showError('Failed to remove banner. Please try again.');
       }
     });
   }

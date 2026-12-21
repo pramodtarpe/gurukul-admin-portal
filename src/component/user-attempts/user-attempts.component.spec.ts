@@ -115,6 +115,27 @@ describe('UserAttemptsComponent', () => {
     expect(service.getExamAttempts).toHaveBeenCalledTimes(1);
   });
 
+  it('transitions in the requested direction after loading without moving the page controls', () => {
+    const body = list.querySelector<HTMLElement>('.list-body')!;
+    const footer = list.querySelector('footer')!;
+    const footerTop = footer.getBoundingClientRect().top;
+    expect(body.dataset['pageDirection']).toBeUndefined();
+
+    for (const direction of ['next', 'previous']) {
+      const response = new Subject<unknown>();
+      service.getExamAttempts.and.returnValue(response);
+      click(list, direction === 'next' ? '[aria-label="Next page"]' : '[aria-label="Previous page"]');
+      expect(body.dataset['pageDirection']).toBeUndefined();
+      expect(footer.getBoundingClientRect().top).toBeCloseTo(footerTop, 0);
+      expect(footer.querySelector('button:enabled')).toBeNull();
+
+      response.next({ items: [attempt] });
+      fixture.detectChanges();
+      expect(body.dataset['pageDirection']).toBe(direction);
+      expect(footer.getBoundingClientRect().top).toBeCloseTo(footerTop, 0);
+    }
+  });
+
   it('retries the requested cursor and supports pages with no results', () => {
     spyOn(console, 'error');
     service.getExamAttempts.and.returnValues(throwError(() => new Error('Offline')), of({ items: [] }), of({ items: [attempt] }));

@@ -1,4 +1,5 @@
 <dialog #listDialog class="modal-overlay" [class.reviewing]="selectedAttemptEmail !== null"
+  [class.paginated]="nextCursor || pageDirection"
   aria-labelledby="attempts-title" aria-describedby="attempts-exam"
   (cancel)="cancelList($event)" (click)="$event.target === listDialog && closeModal()">
   <header class="modal-header">
@@ -24,7 +25,8 @@
     </div>
   }
 
-  <div #listBody class="list-body" (scroll)="hideProfile()">
+  <div #listBody class="list-body" (scroll)="hideProfile()"
+    [attr.data-page-direction]="isLoading || listFailed ? null : pageDirection">
     @if (isLoading) {
       <div class="state" role="status">
         <i class="ph ph-circle-notch spinning" aria-hidden="true"></i>Loading attempts…

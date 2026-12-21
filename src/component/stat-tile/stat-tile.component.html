@@ -1,23 +1,14 @@
-<div class="stat-card" [class.trend-up]="data.trend?.type === 'up'" [class.trend-down]="data.trend?.type === 'down'" [class.trend-neutral]="data.trend?.type === 'neutral'">
-  <div class="stat-icon" [style.background-color]="data.bgColor">
-    <span class="icon">{{ data.icon }}</span>
-  </div>
-  <div class="stat-content">
-    <p class="stat-label">{{ data.title }}</p>
-    @if (isLoading) {
-      <div class="loading-value">
-        <div class="shimmer-bar" style="width: 60%;"></div>
-      </div>
+<a [routerLink]="link()">
+  <span class="metric">
+    <span class="label">{{ label() }}</span>
+    @if (isLoading()) {
+      <span class="skeleton" aria-hidden="true"></span>
     } @else {
-      <h3 class="stat-value">{{ formatNumber(data.value) || '0' }}</h3>
+      <strong>{{ formattedValue() }}</strong>
     }
-    @if (!isLoading && data.trend) {
-      <p class="stat-trend">
-        <span [class]="getTrendClass()">
-          {{ data.trend.value }}
-        </span>
-        {{ data.trend.label }}
-      </p>
-    }
-  </div>
-</div>
+  </span>
+  <img [src]="'assets/dashboard/' + artwork() + '.svg'" alt="">
+  <span class="action">
+    <span>{{ action() }}</span><i class="ph ph-arrow-right" aria-hidden="true"></i>
+  </span>
+</a>

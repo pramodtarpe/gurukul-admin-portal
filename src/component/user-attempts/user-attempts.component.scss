@@ -25,6 +25,13 @@ dialog {
   &::backdrop { background: rgb(15 23 42 / 48%); backdrop-filter: blur(4px); }
 }
 
+// Keep the controls in place during loading and on shorter final pages.
+.modal-overlay.paginated {
+  height: min(90dvh, 80rem);
+  .list-body { flex: 1; }
+  .list-body > .state { height: 100%; }
+}
+
 // Keep the list and its scroll position mounted, but use only one layer of dimming.
 .modal-overlay.reviewing {
   opacity: 0;
@@ -409,12 +416,26 @@ ga-math-render { display: block; min-width: 0; overflow-x: auto; }
 @media (prefers-reduced-motion: no-preference) {
   dialog[open] { animation: appear 160ms ease-out; }
   .spinning { animation: spin 0.9s linear infinite; }
+  .list-body[data-page-direction] { animation: page-in 200ms ease-out; }
+  .list-body[data-page-direction="previous"] { --page-offset: -1rem; }
+  .list-footer button {
+    transition-property: background-color, border-color, color, opacity, transform;
+    &:enabled:active { transform: scale(0.96); }
+    .ph { transition: transform 150ms ease-out; }
+    &:enabled:is(:hover, :focus-visible) {
+      .ph-caret-left { transform: translateX(-3px); }
+      .ph-caret-right { transform: translateX(3px); }
+    }
+  }
+  @keyframes page-in {
+    from { opacity: 0; transform: translateX(var(--page-offset, 1rem)); }
+  }
   @keyframes appear { from { opacity: 0; } }
   @keyframes spin { to { transform: rotate(360deg); } }
 }
 
 @media (max-width: 720px) {
-  dialog, .detail-modal-overlay {
+  dialog, .modal-overlay.paginated, .detail-modal-overlay {
     width: 100%;
     max-height: 100dvh;
     height: 100dvh;
