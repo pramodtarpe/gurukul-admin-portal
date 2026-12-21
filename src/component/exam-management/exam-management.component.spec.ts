@@ -13,6 +13,7 @@ describe('ExamManagementComponent', () => {
   beforeEach(async () => {
     communicationService = jasmine.createSpyObj<CommunicationService>('CommunicationService', [
       'getAllExams',
+      'getItemSales',
       'deleteExam'
     ]);
     communicationService.getAllExams.and.returnValue(of({ items: [
@@ -75,7 +76,26 @@ describe('ExamManagementComponent', () => {
       'Basic (Rs. 10)', 'Plus (Rs. 20)', 'Pro (Rs. 30)', 'Free', 'Basic (Rs. 10)', 'Basic (Rs. 10)', 'Free'
     ]);
     expect(root.querySelectorAll('.exam-price strong.free').length).toBe(2);
+    expect(Array.from(root.querySelectorAll('tbody tr'), row => !!row.querySelector('.sales-action')))
+      .toEqual([true, true, true, false, true, true, false]);
     expect(root.querySelector('.exam-price :is(input, select, button)')).toBeNull();
+  });
+
+  it('loads the selected exam’s sales only when its rupee button is clicked', () => {
+    const root: HTMLElement = fixture.nativeElement;
+    communicationService.getItemSales.and.returnValue(of({
+      totalSales: 1, totalRevenueInPaise: 1000, unpricedSales: 0, buyerEmails: ['buyer@example.org']
+    }));
+    expect(communicationService.getItemSales).not.toHaveBeenCalled();
+    const button = root.querySelector<HTMLButtonElement>('[aria-label="View sales: Police practice"]')!;
+    expect(button.textContent?.trim()).toBe('Sales');
+    button.click();
+    fixture.detectChanges();
+    expect(communicationService.getItemSales).toHaveBeenCalledOnceWith('EXAM', 'exam-a');
+    const dialog = root.querySelector('dialog[open]')!;
+    expect(dialog.textContent).toContain('Police practice');
+    expect(dialog.textContent).toContain('buyer@example.org');
+    expect(dialog.textContent).toContain('₹10');
   });
 
   it('keeps delete and draft actions behind confirmation', () => {
@@ -103,6 +123,10 @@ describe('ExamManagementComponent', () => {
     for (const width of [220, 290, 450, 680, 800, 1200]) {
       page.style.width = width + 'px';
       expect(list.querySelector('.exam-price strong')!.getBoundingClientRect().width).toBeGreaterThan(0);
+      const sales = list.querySelector<HTMLElement>('.sales-action')!;
+      const attempts = list.querySelector<HTMLElement>('[aria-label^="View attempts:"]')!;
+      expect(sales.offsetWidth).withContext('Exam actions at ' + width).toBe(attempts.offsetWidth);
+      expect(sales.offsetWidth).toBeGreaterThan(44);
       expect(list.scrollWidth).withContext('Exam list width ' + width).toBeLessThanOrEqual(list.clientWidth + 1);
       expect(page.scrollWidth).withContext('Exam header width ' + width).toBeLessThanOrEqual(page.clientWidth + 1);
     }

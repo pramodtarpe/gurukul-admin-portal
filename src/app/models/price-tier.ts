@@ -7,6 +7,17 @@ export const PRICE_TIERS = [
 
 export type PriceTier = typeof PRICE_TIERS[number]['value'];
 
+const inr = new Intl.NumberFormat('en-IN', {
+  style: 'currency',
+  currency: 'INR',
+  minimumFractionDigits: 0,
+  maximumFractionDigits: 2
+});
+
+export function formatRevenue(paise: number | null): string {
+  return paise == null ? '—' : inr.format(paise / 100);
+}
+
 export function resolvePriceTier(priceTier?: string | null, legacyPriceInPaise = 0): string {
   return priceTier ?? (legacyPriceInPaise > 0 ? 'TIER_BASIC' : 'FREE');
 }

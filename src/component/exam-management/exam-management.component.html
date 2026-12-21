@@ -51,7 +51,7 @@
               </div>
             </td>
             <td class="exam-price">
-              <ga-price-badge [priceTier]="exam.priceTier"
+              <ga-price-badge #price [priceTier]="exam.priceTier"
                 [priceInPaise]="exam.priceInPaise ?? (exam.price ?? 0) * 100"></ga-price-badge>
             </td>
             <td class="date-cell"><ga-created-time [seconds]="exam.examCreatedDate"></ga-created-time></td>
@@ -61,6 +61,13 @@
                   [attr.aria-label]="'View attempts: ' + exam.title">
                   <i class="ph ph-users" aria-hidden="true"></i>Attempts
                 </button>
+                @if (price.isPaid()) {
+                  <button type="button" class="action sales-action" title="View sales and buyers"
+                    aria-haspopup="dialog" [attr.aria-label]="'View sales: ' + exam.title"
+                    (click)="list.salesItem = { id: exam.examId, title: exam.title }">
+                    <i class="ph ph-currency-inr" aria-hidden="true"></i>Sales
+                  </button>
+                }
                 <a class="action icon-action" [routerLink]="['/edit-exam', exam.examId]"
                   title="Edit exam" [attr.aria-label]="'Edit exam: ' + exam.title">
                   <i class="ph ph-pencil-simple" aria-hidden="true"></i>

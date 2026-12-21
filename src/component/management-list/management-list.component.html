@@ -74,3 +74,8 @@
     </nav>
   </footer>
 }
+
+@if (salesItem; as item) {
+  <ga-item-sales [type]="kind() === 'exam' ? 'EXAM' : 'PDF'" [itemId]="item.id" [titleText]="item.title"
+    (closed)="salesItem = null" />
+}

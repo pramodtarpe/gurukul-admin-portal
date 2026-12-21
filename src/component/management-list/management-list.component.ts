@@ -1,14 +1,17 @@
 import { Component, computed, EventEmitter, input, OnChanges, Output, signal, SimpleChanges } from '@angular/core';
 import { CONTENT_CATEGORIES, ContentCategory, resolveContentCategory } from '../../app/models/content-category';
+import { ItemSalesComponent } from '../item-sales/item-sales.component';
 
 @Component({
   selector: 'ga-management-list',
   standalone: true,
+  imports: [ItemSalesComponent],
   templateUrl: './management-list.component.html',
   styleUrl: './management-list.component.scss'
 })
 export class ManagementListComponent<T extends { title: string }> implements OnChanges {
   readonly kind = input.required<'exam' | 'file'>();
+  salesItem: { id: string; title: string } | null = null;
   readonly items = input.required<readonly T[]>();
   readonly category = input.required<ContentCategory>();
   readonly loading = input.required<boolean>();

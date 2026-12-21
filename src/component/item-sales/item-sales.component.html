@@ -1,0 +1,47 @@
+<dialog #dialog aria-labelledby="sales-title" aria-describedby="sales-item"
+  (close)="closed.emit()" (click)="$event.target === dialog && dialog.close()">
+  <header>
+    <i class="ph ph-currency-inr" aria-hidden="true"></i>
+    <div>
+      <h3 id="sales-title">{{ type() === 'EXAM' ? 'Exam' : 'PDF' }} sales</h3>
+      <p id="sales-item" [title]="titleText()">{{ titleText() }}</p>
+    </div>
+    <button type="button" aria-label="Close sales" autofocus (click)="dialog.close()">
+      <i class="ph ph-x" aria-hidden="true"></i>
+    </button>
+  </header>
+  @if (sales(); as result) {
+    <section>
+      <dl>
+        <div><dt>All-time sales</dt><dd>{{ result.totalSales }}</dd></div>
+        <div><dt>Revenue</dt><dd>{{ formatRevenue(result.totalRevenueInPaise) }}</dd></div>
+      </dl>
+      @if (result.unpricedSales) {
+        <p>Revenue excludes {{ result.unpricedSales }} {{ result.unpricedSales === 1 ? 'sale' : 'sales' }} without a recorded INR price.</p>
+      }
+      @if (result.buyerEmails.length) {
+        <div class="toolbar">
+          <h4 id="buyers">Buyers ({{ result.buyerEmails.length }})</h4>
+          <input type="search" #query placeholder="Search buyer email" aria-label="Search buyer email"
+            (input)="search.set(query.value)">
+        </div>
+        <ul aria-labelledby="buyers">
+          @for (email of buyers(); track email) {
+            <li><i class="ph ph-envelope" aria-hidden="true"></i>{{ email }}</li>
+          } @empty {
+            <li role="status">No matching email addresses.</li>
+          }
+        </ul>
+      } @else {
+        <p role="status">{{ result.totalSales ? 'No buyer emails recorded.' : 'No sales yet.' }}</p>
+      }
+    </section>
+  } @else if (failed) {
+    <div class="state" role="alert">
+      Couldn’t load sales for this {{ type() === 'EXAM' ? 'exam' : 'PDF' }}.
+      <button type="button" (click)="load()">Try again</button>
+    </div>
+  } @else {
+    <div class="state" role="status">Loading sales…</div>
+  }
+</dialog>

@@ -11,7 +11,7 @@ describe('FileManagementComponent', () => {
   let root: HTMLElement;
 
   beforeEach(async () => {
-    communication = jasmine.createSpyObj<CommunicationService>('CommunicationService', ['getAllPdfs']);
+    communication = jasmine.createSpyObj<CommunicationService>('CommunicationService', ['getAllPdfs', 'getItemSales']);
     const now = Math.floor(Date.now() / 1000);
     communication.getAllPdfs.and.returnValue(of({
       items: [
@@ -114,7 +114,38 @@ describe('FileManagementComponent', () => {
       page.style.width = width + 'px';
       expect(list.scrollWidth).withContext('File list width ' + width).toBeLessThanOrEqual(list.clientWidth + 1);
       expect(root.querySelector('tbody tr:last-child .time-ago')!.getBoundingClientRect().width).toBeGreaterThan(0);
+      const sales = list.querySelector<HTMLElement>('tbody tr:last-child .sales-action')!;
+      const view = list.querySelector<HTMLElement>('tbody tr:last-child a')!;
+      expect(sales.offsetWidth).withContext('PDF actions at ' + width).toBe(view.offsetWidth);
+      expect(sales.offsetWidth).toBeGreaterThan(44);
     }
+  });
+
+  it('offers sales only for paid PDFs and opens the selected file even without a preview URL', () => {
+    communication.getItemSales.and.returnValue(of({
+      totalSales: 0, totalRevenueInPaise: 0, unpricedSales: 0, buyerEmails: []
+    }));
+    expect(communication.getItemSales).not.toHaveBeenCalled();
+    const buttons = root.querySelectorAll<HTMLButtonElement>('.sales-action');
+    expect(Array.from(buttons, button => button.getAttribute('aria-label'))).toEqual([
+      'View sales: Tier PDF', 'View sales: Legacy Paid PDF'
+    ]);
+    expect(buttons[0].textContent?.trim()).toBe('Sales');
+    buttons[0].click();
+    fixture.detectChanges();
+    expect(communication.getItemSales).toHaveBeenCalledOnceWith('PDF', 'pdf-3');
+    const dialog = root.querySelector('dialog[open]')!;
+    expect(dialog.textContent).toContain('Tier PDF');
+    expect(dialog.textContent).toContain('No sales yet');
+    expect(dialog.textContent).toContain('₹0');
+  });
+
+  it('uses the PDF tier before legacy price data to decide whether to show sales', () => {
+    fixture.componentInstance.pdfData[0].priceTier = 'TIER_PLUS';
+    fixture.componentInstance.pdfData[3].priceTier = 'FREE';
+    fixture.detectChanges();
+    expect(root.querySelector('tbody tr:first-child .sales-action')).not.toBeNull();
+    expect(root.querySelector('tbody tr:last-child .sales-action')).toBeNull();
   });
 
   it('displays the stored PDF price without offering an edit action', () => {

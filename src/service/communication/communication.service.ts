@@ -10,6 +10,42 @@ export interface DashboardStats {
   totalPdfs: number;
 }
 
+export type SalesTier = Exclude<PriceTier, 'FREE'> | 'UNCLASSIFIED';
+
+export interface SalesTierSummary {
+  tier: SalesTier;
+  sales: number;
+  revenueInPaise: number | null;
+}
+
+export interface SalesTotals {
+  totalSales: number;
+  totalRevenueInPaise: number | null;
+  unpricedSales: number;
+}
+
+export interface ItemSales extends SalesTotals {
+  buyerEmails: string[];
+}
+
+export interface SalesSummary extends SalesTotals {
+  tiers: SalesTierSummary[];
+}
+
+export interface SalesBreakdown {
+  all: SalesSummary;
+  exams: SalesSummary;
+  pdfs: SalesSummary;
+}
+
+export interface SalesReport {
+  currency: 'INR';
+  currentMonth: string;
+  allTime: SalesBreakdown;
+  months: Record<string, SalesBreakdown>;
+  rollingDays?: Record<string, SalesBreakdown>;
+}
+
 @Injectable({
   providedIn: 'root'
 })
@@ -142,6 +178,16 @@ export class CommunicationService {
   // --- DASHBOARD STATS API ---
   getDashboardStats(): Observable<DashboardStats> {
     return this.http.get<DashboardStats>(`${environment.apiBase}/api/admin/dashboard/stats`);
+  }
+
+  getItemSales(type: 'EXAM' | 'PDF', id: string): Observable<ItemSales> {
+    return this.http.get<ItemSales>(`${environment.apiBase}/api/admin/dashboard/sales/${type}/${encodeURIComponent(id)}`);
+  }
+
+  getSalesReport(): Observable<SalesReport> {
+    return this.http.get<SalesReport>(`${environment.apiBase}/api/admin/dashboard/sales`, {
+      params: { breakdown: true }
+    });
   }
 
   // --- NEWS MANAGEMENT APIs ---

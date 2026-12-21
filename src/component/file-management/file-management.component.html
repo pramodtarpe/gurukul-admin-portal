@@ -36,7 +36,7 @@
               </div>
             </td>
             <td class="pdf-price">
-              <ga-price-badge [priceTier]="pdf.priceTier" [priceInPaise]="pdf.priceInPaise"></ga-price-badge>
+              <ga-price-badge #price [priceTier]="pdf.priceTier" [priceInPaise]="pdf.priceInPaise"></ga-price-badge>
             </td>
             <td class="date-cell"><ga-created-time [seconds]="pdf.createdDate"></ga-created-time></td>
             <td class="actions-cell">
@@ -46,6 +46,13 @@
                     [attr.aria-label]="'View PDF: ' + pdf.title + ' (opens in a new tab)'">
                     View PDF<i class="ph ph-arrow-square-out" aria-hidden="true"></i>
                   </a>
+                }
+                @if (price.isPaid()) {
+                  <button type="button" class="action sales-action" title="View sales and buyers"
+                    aria-haspopup="dialog" [attr.aria-label]="'View sales: ' + pdf.title"
+                    (click)="list.salesItem = { id: pdf.pdfId, title: pdf.title }">
+                    <i class="ph ph-currency-inr" aria-hidden="true"></i>Sales
+                  </button>
                 }
                 <button type="button" (click)="deletePdf(pdf.pdfId)" class="action icon-action delete"
                   title="Delete PDF" [attr.aria-label]="'Delete PDF: ' + pdf.title">

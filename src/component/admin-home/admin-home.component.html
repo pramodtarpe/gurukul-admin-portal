@@ -1,7 +1,7 @@
 <div class="dashboard">
   <header class="overview">
     <h2>Dashboard overview</h2>
-    <p><i class="ph ph-clock" aria-hidden="true"></i>Totals update every 6 hours</p>
+    <p><i class="ph ph-clock" aria-hidden="true"></i>Academy totals update every 6 hours</p>
   </header>
 
   <section class="totals" aria-label="Academy totals" [attr.aria-busy]="loadingStats">
@@ -35,53 +35,82 @@
     </div>
   </nav>
 
-  <section class="panel news" aria-labelledby="news-heading">
+  <section class="panel sales" aria-labelledby="sales-heading" [attr.aria-busy]="loadingSales">
     <header>
-      <h3 id="news-heading">Recent news</h3>
-      <a routerLink="/news" aria-label="View all news">View all<i class="ph ph-arrow-right" aria-hidden="true"></i></a>
-    </header>
-    @if (loadingNews) {
-      <div class="state" role="status">
-        <i class="ph ph-circle-notch spinner" aria-hidden="true"></i>Loading news…
+      <div>
+        <h3 id="sales-heading">Sales</h3>
+        <small>Google Play · INR · IST</small>
       </div>
-    } @else if (!news) {
+      @if (report()) {
+        <div class="filters">
+          <div class="types" role="group" aria-label="Sales by content type">
+            @for (type of salesTypes; track type.key) {
+              <button type="button" [attr.aria-pressed]="salesType() === type.key"
+                (click)="salesType.set(type.key)">{{ type.label }}</button>
+            }
+          </div>
+          <select aria-label="Sales period (IST)" [value]="salesPeriod()" #period
+            (change)="salesPeriod.set(period.value)">
+            <option value="">All time</option>
+            @for (days of [30, 60, 90]; track days) {
+              <option [value]="days">Last {{ days }} days</option>
+            }
+          </select>
+        </div>
+      }
+    </header>
+    @if (salesView(); as view) {
+      <table aria-label="Sales and revenue by price tier">
+        <thead>
+          <tr>
+            <th scope="col">Tier</th>
+            <th scope="col">{{ view.allTime ? 'All time' : 'Sales' }}</th>
+            <th scope="col">{{ view.allTime ? 'This month (IST)' : 'Revenue' }}</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (row of view.rows; track row.label; let first = $first) {
+            <tr [class.summary]="first">
+              <th scope="row">{{ row.label }}</th>
+              @if (!view.allTime) {
+                <td><strong>{{ formatSales(row.count) }}</strong></td>
+                <td><strong>{{ formatRevenue(row.revenue) }}</strong></td>
+              } @else {
+                <td>
+                  <strong>{{ formatRevenue(row.revenue) }}</strong>
+                  <small>{{ formatSales(row.count) }}</small>
+                </td>
+                <td>
+                  <strong>{{ formatRevenue(row.monthRevenue) }}</strong>
+                  <small>{{ formatSales(row.monthCount) }}</small>
+                </td>
+              }
+            </tr>
+          }
+        </tbody>
+      </table>
+      @if (view.unpriced) {
+        <small class="price-note">
+          Revenue excludes {{ formatSales(view.unpriced) }} without a recorded INR price.
+          A dash means no INR price was recorded.
+        </small>
+      }
+    } @else if (loadingSales) {
+      <div class="state" role="status">
+        <i class="ph ph-circle-notch spinner" aria-hidden="true"></i>Loading sales…
+      </div>
+    } @else if (!report()) {
       <div class="state" role="alert">
         <i class="ph ph-warning-circle" aria-hidden="true"></i>
-        Couldn’t load news.
-        <button type="button" (click)="loadNews()">Try again</button>
-      </div>
-    } @else if (!news.length) {
-      <div class="state" role="status">
-        <i class="ph ph-newspaper" aria-hidden="true"></i>
-        No published news yet
-        <a routerLink="/news">Manage news<i class="ph ph-arrow-right" aria-hidden="true"></i></a>
+        @if (outdatedSalesApi) {
+          This API only reports exam sales. Update the backend to see all sales and date ranges.
+        } @else {
+          Couldn’t load sales.
+        }
+        <button type="button" (click)="fetchSales()">Try again</button>
       </div>
     } @else {
-      <ul>
-        @for (item of news; track item.newsId) {
-          <li>
-            <span class="thumbnail" aria-hidden="true">
-              <i class="ph ph-newspaper"></i>
-              @if (item.imageUrls && item.imageUrls[0]; as cover) {
-                <img #image [src]="cover" alt="" loading="lazy" (error)="image.hidden = true">
-              }
-            </span>
-            <div>
-              <strong [title]="item.title">{{ item.title }}</strong>
-              <small>
-                @if (item.createdDate) {
-                  {{ item.createdDate * 1000 | date:'d MMM y, h:mm a' }}
-                } @else {
-                  Date unavailable
-                }
-                @if (item.imageUrls && item.imageUrls.length > 1) {
-                  <span><i class="ph ph-images" aria-hidden="true"></i>{{ item.imageUrls.length }} images</span>
-                }
-              </small>
-            </div>
-          </li>
-        }
-      </ul>
+      <div class="state" role="alert">Update the sales API to view the last {{ salesPeriod() }} days.</div>
     }
   </section>
 </div>

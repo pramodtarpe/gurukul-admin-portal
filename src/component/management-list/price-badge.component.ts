@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
-import { getPriceTierLabel, resolvePriceTier } from '../../app/models/price-tier';
+import { getPriceTierLabel, PRICE_TIERS, resolvePriceTier } from '../../app/models/price-tier';
 
 @Component({
   selector: 'ga-price-badge',
@@ -28,5 +28,6 @@ export class PriceBadgeComponent {
   readonly priceInPaise = input<number | null>();
 
   readonly tier = computed(() => resolvePriceTier(this.priceTier(), this.priceInPaise() ?? 0));
+  readonly isPaid = computed(() => PRICE_TIERS.some(option => option.value === this.tier() && option.priceInPaise > 0));
   readonly label = computed(() => getPriceTierLabel(this.tier()));
 }

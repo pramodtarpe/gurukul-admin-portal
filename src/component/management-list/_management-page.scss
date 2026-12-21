@@ -84,7 +84,7 @@ tbody tr {
 
 .price-column { width: clamp(10rem, 18%, 17rem); }
 .date-column { width: clamp(11rem, 22%, 20rem); }
-.actions-column { width: 17rem; }
+.actions-column { width: 23.5rem; }
 .item { gap: 0.875rem; }
 .item-icon {
   display: grid;
@@ -111,6 +111,7 @@ tbody tr {
   gap: 0.375rem;
   .action {
     min-height: 2.375rem;
+    width: 7.5rem;
     padding: 0.375rem 0.75rem;
     font-size: 0.8125rem;
     .ph { font-size: 1.125rem; }
@@ -123,13 +124,17 @@ tbody tr {
     .ph { font-size: 1.25rem; }
     &:hover { background: #eef2ff; }
   }
+  .sales-action {
+    color: #067653;
+    &:hover { color: #065f46; background: #e6f8ef; }
+  }
   .delete {
     color: #b43340;
     &:hover { background: #fff1f2; color: #b91c1c; }
   }
 }
 
-@container (max-width: 48rem) {
+@container (max-width: 55rem) {
   .page-header { flex-wrap: wrap; }
   .header-actions { flex-wrap: wrap; max-width: 100%; }
   table, tbody, td { display: block; }
@@ -157,11 +162,18 @@ tbody tr {
   .row-actions .icon-action { width: 44px; }
 }
 
+@container (max-width: 35rem) {
+  .actions-cell { grid-column: 1 / -1; }
+  .row-actions { gap: 0.25rem; flex-wrap: wrap; }
+  .row-actions .action:not(.icon-action) { flex: 1 1 7.5rem; }
+}
+
+@container (max-width: 18rem) {
+  .row-actions .action:not(.icon-action) { flex-basis: 100%; }
+}
+
 @container (max-width: 30rem) {
   .header-actions, .header-actions .action { width: 100%; }
   .page-header h2 { font-size: 1.5rem; }
   .page-header p { font-size: 0.9rem; }
-  .actions-cell { grid-column: 1 / -1; }
-  .row-actions { gap: 0.25rem; flex-wrap: wrap; }
-  .row-actions .action:not(.icon-action) { flex: 1; }
 }
