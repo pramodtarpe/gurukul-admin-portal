@@ -1,118 +1,115 @@
-import { Component, OnInit, inject, HostListener, ElementRef, ViewChild } from '@angular/core';
+import { Component, ElementRef, OnInit, ViewChild, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { Router } from '@angular/router';
-import { FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
+import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { finalize } from 'rxjs/operators';
 import { AuthService } from '../../service/auth/auth.service';
 import { CommunicationService } from '../../service/communication/communication.service';
-import { finalize } from 'rxjs/operators';
+
+interface AdminProfile {
+  name?: string;
+  email?: string;
+  phoneNumber?: string;
+  profilePictureUrl?: string | null;
+}
 
 @Component({
   selector: 'ga-header',
   standalone: true,
-  imports: [CommonModule, ReactiveFormsModule], // <-- Added ReactiveFormsModule here
-  providers: [CommunicationService],
+  imports: [CommonModule, ReactiveFormsModule],
   templateUrl: './header.component.html',
   styleUrl: './header.component.scss'
 })
 export class HeaderComponent implements OnInit {
-  @ViewChild('profileTrigger') private profileTrigger?: ElementRef<HTMLButtonElement>;
+  @ViewChild('profileTrigger') private profileTrigger!: ElementRef<HTMLButtonElement>;
+  @ViewChild('editDialog') private editDialog!: ElementRef<HTMLDialogElement>;
 
-  private authService = inject(AuthService);
-  private communicationService = inject(CommunicationService);
-  private router = inject(Router);
-  private elementRef = inject(ElementRef);
-  private fb = inject(FormBuilder);
+  private readonly authService = inject(AuthService);
+  private readonly communicationService = inject(CommunicationService);
+  private readonly router = inject(Router);
 
-  profileData: any = null;
+  profileData: AdminProfile | null = null;
+  profileLoadFailed = false;
+  avatarUrl: string | null = null;
+  initials = 'A';
   isDropdownOpen = false;
   isLoggingOut = false;
-
-  // --- Edit Profile State ---
-  isEditModalOpen = false;
   isUpdatingProfile = false;
-  profileForm: FormGroup;
 
-  constructor() {
-    // Initialize the form with basic validation
-    this.profileForm = this.fb.group({
-      name: ['', [Validators.required, Validators.minLength(2)]],
-      phoneNumber: ['', [Validators.pattern('^[0-9+ -]*$')]]
-    });
+  readonly profileForm = inject(FormBuilder).nonNullable.group({
+    name: ['', [Validators.required, Validators.minLength(2)]],
+    phoneNumber: ['', [Validators.pattern('^[0-9+ -]*$')]]
+  });
+
+  get displayName(): string {
+    return this.profileData?.name?.trim() || 'Admin';
   }
 
-  ngOnInit() {
+  ngOnInit(): void {
     this.fetchProfile();
   }
 
-  fetchProfile() {
+  fetchProfile(): void {
+    this.profileLoadFailed = false;
     this.communicationService.getAdminProfile().subscribe({
-      next: (data) => {
+      next: (data: AdminProfile | null) => {
+        if (!data) {
+          this.profileLoadFailed = true;
+          return;
+        }
         this.profileData = data;
+        const url = data.profilePictureUrl?.trim();
+        this.avatarUrl = url && url !== 'null' ? url : null;
+        this.updateInitials();
       },
-      error: (err) => {
-        console.error('Failed to load admin profile', err);
+      error: () => {
+        this.profileLoadFailed = true;
       }
     });
   }
 
-  toggleDropdown(): void {
-    this.isDropdownOpen = !this.isDropdownOpen;
+  private updateInitials(): void {
+    const parts = this.displayName.split(/\s+/);
+    const names = parts.length > 1 ? [parts[0], parts[parts.length - 1]] : parts;
+    // Keep Devanagari vowel marks and conjuncts with the initial.
+    const letters = new Intl.Segmenter('mr', { granularity: 'grapheme' });
+    this.initials = names.map(name => letters.segment(name).containing(0)?.segment).join('').toUpperCase();
   }
 
-  @HostListener('document:click', ['$event'])
-  onDocumentClick(event: MouseEvent): void {
-    if (!this.elementRef.nativeElement.contains(event.target)) {
+  closeIfOutside(target: EventTarget | null, account: HTMLElement): void {
+    if (target instanceof Node && !account.contains(target)) {
       this.isDropdownOpen = false;
     }
   }
 
-  @HostListener('document:keydown.escape')
-  onEscapeKey(): void {
-    if (this.isEditModalOpen) {
-      this.closeEditModal();
-      this.profileTrigger?.nativeElement.focus();
-      return;
-    }
-
-    if (this.isDropdownOpen) {
-      this.isDropdownOpen = false;
-      this.profileTrigger?.nativeElement.focus();
-    }
+  dismissDropdown(): void {
+    this.isDropdownOpen = false;
+    this.profileTrigger.nativeElement.focus();
   }
 
-  // --- Edit Profile Methods ---
-  openEditModal() {
-    this.isDropdownOpen = false; // Close the dropdown menu
-    this.isEditModalOpen = true; // Open the modal
-
-    // Pre-fill the form with existing data
-    if (this.profileData) {
-      this.profileForm.patchValue({
-        name: this.profileData.name || '',
-        phoneNumber: this.profileData.phoneNumber || ''
-      });
-    }
+  openEditModal(): void {
+    this.profileForm.reset({
+      name: this.profileData?.name || '',
+      phoneNumber: this.profileData?.phoneNumber || ''
+    });
+    // The native dialog restores focus to the trigger, not the removed edit button.
+    this.dismissDropdown();
+    this.editDialog.nativeElement.showModal();
   }
 
-  closeEditModal() {
-    this.isEditModalOpen = false;
-    this.profileForm.reset();
-  }
-
-  onSaveProfile() {
-    if (this.profileForm.invalid) return;
+  onSaveProfile(): void {
+    if (this.profileForm.invalid || this.isUpdatingProfile) return;
 
     this.isUpdatingProfile = true;
-    const updatedData = this.profileForm.value;
+    const updatedData = this.profileForm.getRawValue();
 
     this.communicationService.updateAdminProfile(updatedData)
       .pipe(finalize(() => this.isUpdatingProfile = false))
       .subscribe({
         next: () => {
-          // Instantly update the local UI without needing to refresh the page
-          this.profileData.name = updatedData.name;
-          this.profileData.phoneNumber = updatedData.phoneNumber;
-          this.closeEditModal();
+          this.profileData = { ...this.profileData, ...updatedData };
+          this.updateInitials();
+          this.editDialog.nativeElement.close();
         },
         error: (err) => {
           console.error('Failed to update profile', err);
@@ -121,7 +118,6 @@ export class HeaderComponent implements OnInit {
       });
   }
 
-  // --- Session Methods ---
   onLogout(): void {
     if (this.isLoggingOut) return;
     this.isLoggingOut = true;

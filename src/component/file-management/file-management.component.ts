@@ -6,9 +6,9 @@ import { ConfirmDialogComponent } from '../confirm-dialog/confirm-dialog.compone
 import { NotificationBannerComponent } from '../notification-banner/notification-banner.component';
 import { Subscription } from 'rxjs';
 import { ContentCategory, resolveContentCategory } from '../../app/models/content-category';
-import { getPriceTierLabel, resolvePriceTier } from '../../app/models/price-tier';
 import { ManagementListComponent } from '../management-list/management-list.component';
 import { CreatedTimeComponent } from '../management-list/created-time.component';
+import { PriceBadgeComponent } from '../management-list/price-badge.component';
 
 interface PdfSummary {
   pdfId: string;
@@ -24,7 +24,8 @@ interface PdfSummary {
   selector: 'ga-file-management',
   standalone: true,
   imports: [
-    RouterLink, ConfirmDialogComponent, NotificationBannerComponent, ManagementListComponent, CreatedTimeComponent
+    RouterLink, ConfirmDialogComponent, NotificationBannerComponent, ManagementListComponent, CreatedTimeComponent,
+    PriceBadgeComponent
   ],
   providers: [CommunicationService],
   templateUrl: './file-management.component.html',
@@ -33,8 +34,6 @@ interface PdfSummary {
 export class FileManagementComponent implements OnInit {
   @ViewChild(NotificationBannerComponent) banner!: NotificationBannerComponent;
 
-  readonly getPriceTierLabel = getPriceTierLabel;
-  readonly resolvePriceTier = resolvePriceTier;
   selectedExamType: ContentCategory = 'FREE';
 
   pdfData: PdfSummary[] = [];

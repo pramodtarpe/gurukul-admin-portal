@@ -5,25 +5,4 @@
   background: #fff1f2;
 }
 
-.price-column { width: clamp(10rem, 18%, 17rem); }
 .actions-column { width: 13rem; }
-
-.pdf-price strong {
-  display: inline-block;
-  padding: 0.25rem 0.65rem;
-  font-size: 0.8125rem;
-  font-weight: 600;
-  color: #5145b8;
-  background: #f1f0ff;
-  border-radius: 6px;
-  overflow-wrap: anywhere;
-
-  &.free {
-    color: #067653;
-    background: #e6f8ef;
-  }
-}
-
-@container (max-width: 48rem) {
-  .date-cell { grid-row: 2; }
-}

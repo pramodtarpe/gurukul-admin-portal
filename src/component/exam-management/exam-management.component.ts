@@ -9,6 +9,7 @@ import { NotificationService } from '../../service/notification.service';
 import { UserAttemptsComponent } from '../user-attempts/user-attempts.component';
 import { ManagementListComponent } from '../management-list/management-list.component';
 import { CreatedTimeComponent } from '../management-list/created-time.component';
+import { PriceBadgeComponent } from '../management-list/price-badge.component';
 
 interface ExamSummary {
   examId: string;
@@ -17,6 +18,9 @@ interface ExamSummary {
   examCreatedDate?: number;
   totalQuestions?: number;
   timeLimitMinutes?: number;
+  priceTier?: string | null;
+  priceInPaise?: number | null;
+  price?: number | null;
 }
 
 @Component({
@@ -25,6 +29,7 @@ interface ExamSummary {
   imports: [
     ManagementListComponent,
     CreatedTimeComponent,
+    PriceBadgeComponent,
     RouterLink,
     ConfirmDialogComponent,
     UserAttemptsComponent

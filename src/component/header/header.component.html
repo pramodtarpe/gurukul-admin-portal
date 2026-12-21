@@ -1,162 +1,152 @@
 <header class="admin-header">
-  <div class="header-left">
-    <div class="brand-lockup">
-      <img
-        src="assets/gurukul-logo-round.png"
-        alt=""
-        class="app-logo"
-        aria-hidden="true"
-      >
-
-      <div class="brand-copy">
-        <span class="brand-eyebrow">Administration workspace</span>
-        <h1 class="app-name" lang="mr">गुरुकुल करिअर अकॅडमी, गडचिरोली</h1>
-      </div>
+  <div class="brand-lockup">
+    <img src="assets/gurukul-logo-round.png" alt="" class="app-logo">
+    <div class="brand-copy">
+      <h1 class="app-name" lang="mr">गुरुकुल करिअर अकॅडमी<span class="location"><span class="separator">, </span>गडचिरोली</span></h1>
+      <span class="portal-label">Admin portal</span>
     </div>
   </div>
 
-  <div class="header-right">
-    <div class="user-profile-container">
-      <button
-        #profileTrigger
-        class="user-profile-trigger"
-        type="button"
-        aria-haspopup="menu"
-        aria-controls="profile-menu"
-        [attr.aria-expanded]="isDropdownOpen"
-        [attr.aria-label]="isDropdownOpen ? 'Close account menu' : 'Open account menu'"
-        (click)="toggleDropdown()"
-      >
-        <span class="user-copy">
-          <span class="username">{{ profileData?.name || 'Admin' }}</span>
-          <span class="user-role">Administrator</span>
-        </span>
+  <div #account class="user-profile-container" (focusout)="closeIfOutside($event.relatedTarget, account)">
+    <button
+      #profileTrigger
+      class="user-profile-trigger"
+      type="button"
+      [attr.aria-controls]="isDropdownOpen ? 'profile-menu' : null"
+      [attr.aria-expanded]="isDropdownOpen"
+      [attr.aria-label]="'Account menu for ' + displayName"
+      (click)="isDropdownOpen = !isDropdownOpen"
+    >
+      <ng-container *ngTemplateOutlet="avatar"></ng-container>
+      <span class="user-copy">
+        <span class="username">{{ displayName }}</span>
+        <span class="user-role">Administrator</span>
+      </span>
+      <i class="ph ph-caret-down" aria-hidden="true"></i>
+    </button>
 
-        <span class="avatar-wrap" aria-hidden="true">
-          <img
-            [src]="profileData?.profilePictureUrl || 'https://ui-avatars.com/api/?name=Admin&background=4f46e5&color=fff'"
-            alt=""
-            class="avatar"
-          >
-          <span class="status-indicator"></span>
-        </span>
-
-        <i
-          class="ph ph-caret-down"
-          [class.is-open]="isDropdownOpen"
-          aria-hidden="true"
-        ></i>
-      </button>
-
-      <div
+    @if (isDropdownOpen) {
+      <section
         id="profile-menu"
         class="profile-dropdown"
-        role="menu"
         aria-label="Account menu"
-        *ngIf="isDropdownOpen"
+        (document:click)="closeIfOutside($event.target, account)"
+        (document:keydown.escape)="dismissDropdown()"
       >
-        <div class="dropdown-header" role="presentation">
+        <div class="dropdown-header">
           <div class="dropdown-identity">
-            <img
-              [src]="profileData?.profilePictureUrl || 'https://ui-avatars.com/api/?name=Admin&background=4f46e5&color=fff'"
-              alt=""
-              class="dropdown-avatar"
-            >
+            <ng-container *ngTemplateOutlet="avatar"></ng-container>
             <div class="identity-copy">
-              <p class="dropdown-name">{{ profileData?.name || 'Admin User' }}</p>
-              <p class="dropdown-role">Administrator account</p>
+              <p class="dropdown-name">{{ displayName }}</p>
+              <p class="dropdown-role">Administrator</p>
             </div>
           </div>
 
-          <div class="contact-details">
-            <p class="dropdown-email">
+          @if (profileData?.email; as email) {
+            <p class="contact">
               <i class="ph ph-envelope-simple" aria-hidden="true"></i>
-              <span>{{ profileData?.email || 'Loading profile...' }}</span>
+              <span>{{ email }}</span>
             </p>
-            <p class="dropdown-phone" *ngIf="profileData?.phoneNumber">
+          }
+          @if (profileData?.phoneNumber; as phoneNumber) {
+            <p class="contact">
               <i class="ph ph-phone" aria-hidden="true"></i>
-              <span>{{ profileData?.phoneNumber }}</span>
+              <span>{{ phoneNumber }}</span>
             </p>
-          </div>
+          }
+          @if (!profileData) {
+            <p class="contact" role="status">{{ profileLoadFailed ? 'Could not load profile.' : 'Loading profile…' }}</p>
+          }
         </div>
 
-        <div class="dropdown-body" role="presentation">
-          <button class="menu-item-btn" type="button" role="menuitem" (click)="openEditModal()">
-            <i class="ph ph-pencil-simple" aria-hidden="true"></i>
-            <span>Edit profile</span>
-          </button>
-
-          <div class="menu-divider" role="separator"></div>
+        <div class="dropdown-body">
+          @if (profileData) {
+            <button class="menu-item-btn" type="button" aria-haspopup="dialog" (click)="openEditModal()">
+              <i class="ph ph-pencil-simple" aria-hidden="true"></i>
+              Edit profile
+            </button>
+          } @else if (profileLoadFailed) {
+            <button class="menu-item-btn" type="button" (click)="fetchProfile()">
+              <i class="ph ph-arrow-clockwise" aria-hidden="true"></i>
+              Retry loading profile
+            </button>
+          }
 
           <button
             class="logout-btn"
             type="button"
-            role="menuitem"
             (click)="onLogout()"
             [disabled]="isLoggingOut"
             [attr.aria-busy]="isLoggingOut"
           >
-            <i class="ph ph-sign-out" *ngIf="!isLoggingOut" aria-hidden="true"></i>
-            <i class="ph ph-spinner ph-spin" *ngIf="isLoggingOut" aria-hidden="true"></i>
-            <span>{{ isLoggingOut ? 'Signing out...' : 'Sign out' }}</span>
+            <i class="ph" [class]="isLoggingOut ? 'ph-spinner ph-spin' : 'ph-sign-out'" aria-hidden="true"></i>
+            {{ isLoggingOut ? 'Signing out…' : 'Sign out' }}
           </button>
         </div>
-      </div>
-    </div>
+      </section>
+    }
   </div>
 </header>
 
-<div class="modal-backdrop" *ngIf="isEditModalOpen" (click)="closeEditModal()">
-  <div
-    class="modal-card"
-    role="dialog"
-    aria-modal="true"
-    aria-labelledby="edit-profile-title"
-    (click)="$event.stopPropagation()"
-  >
+<ng-template #avatar>
+  <span class="avatar" aria-hidden="true">
+    @if (avatarUrl) {
+      <img [src]="avatarUrl" alt="" (error)="avatarUrl = null">
+    } @else {
+      {{ initials }}
+    }
+  </span>
+</ng-template>
+
+<dialog
+  #editDialog
+  class="modal-card"
+  aria-labelledby="edit-profile-title"
+  (click)="$event.target === editDialog ? editDialog.close() : null"
+>
+  <form [formGroup]="profileForm" (ngSubmit)="onSaveProfile()">
     <div class="modal-header">
       <div>
         <p class="modal-eyebrow">Account settings</p>
         <h2 id="edit-profile-title">Edit profile</h2>
       </div>
-      <button class="close-btn" type="button" aria-label="Close edit profile dialog" (click)="closeEditModal()">
+      <button class="close-btn" type="button" aria-label="Close edit profile dialog" (click)="editDialog.close()">
         <i class="ph ph-x" aria-hidden="true"></i>
       </button>
     </div>
 
-    <form [formGroup]="profileForm" (ngSubmit)="onSaveProfile()">
-      <div class="modal-body">
-        <div class="form-group">
-          <label for="profile-name">Full name</label>
-          <input
-            id="profile-name"
-            type="text"
-            formControlName="name"
-            autocomplete="name"
-            placeholder="Enter your full name"
-          >
-        </div>
-
-        <div class="form-group">
-          <label for="profile-phone">Phone number</label>
-          <input
-            id="profile-phone"
-            type="tel"
-            inputmode="tel"
-            formControlName="phoneNumber"
-            autocomplete="tel"
-            placeholder="e.g. 9876543210"
-          >
-        </div>
+    <div class="modal-body">
+      <div class="form-group">
+        <label for="profile-name">Full name</label>
+        <input
+          id="profile-name"
+          type="text"
+          formControlName="name"
+          autocomplete="name"
+          placeholder="Enter your full name"
+          autofocus
+        >
       </div>
 
-      <div class="modal-footer">
-        <button type="button" class="cancel-btn" (click)="closeEditModal()">Cancel</button>
-        <button type="submit" class="save-btn" [disabled]="profileForm.invalid || isUpdatingProfile">
-          <i class="ph ph-spinner ph-spin" *ngIf="isUpdatingProfile" aria-hidden="true"></i>
-          <span>{{ isUpdatingProfile ? 'Saving...' : 'Save changes' }}</span>
-        </button>
+      <div class="form-group">
+        <label for="profile-phone">Phone number</label>
+        <input
+          id="profile-phone"
+          type="tel"
+          inputmode="tel"
+          formControlName="phoneNumber"
+          autocomplete="tel"
+          placeholder="e.g. 9876543210"
+        >
       </div>
-    </form>
-  </div>
-</div>
+    </div>
+
+    <div class="modal-footer">
+      <button type="button" class="cancel-btn" (click)="editDialog.close()">Cancel</button>
+      <button type="submit" class="save-btn" [disabled]="profileForm.invalid || isUpdatingProfile">
+        <i class="ph ph-spinner ph-spin" *ngIf="isUpdatingProfile" aria-hidden="true"></i>
+        <span>{{ isUpdatingProfile ? 'Saving…' : 'Save changes' }}</span>
+      </button>
+    </div>
+  </form>
+</dialog>

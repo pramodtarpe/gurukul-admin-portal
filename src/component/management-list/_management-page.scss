@@ -82,6 +82,7 @@ tbody tr {
   &:hover, &:focus-within { background: #fafbff; }
 }
 
+.price-column { width: clamp(10rem, 18%, 17rem); }
 .date-column { width: clamp(11rem, 22%, 20rem); }
 .actions-column { width: 17rem; }
 .item { gap: 0.875rem; }
@@ -149,6 +150,7 @@ tbody tr {
   }
   td, td:first-child, td:last-child { padding: 0; min-width: 0; }
   td:first-child, .date-cell { grid-column: 1 / -1; }
+  .date-cell { grid-row: 2; }
   .actions-cell { grid-column: -2 / -1; }
   .item-icon { width: 2.5rem; height: 2.5rem; }
   .row-actions .action { min-height: 44px; }

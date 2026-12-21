@@ -16,7 +16,7 @@ describe('ExamManagementComponent', () => {
       'deleteExam'
     ]);
     communicationService.getAllExams.and.returnValue(of({ items: [
-      { examId: 'exam-a', title: 'Police practice', examType: 'POLICE_BHARTI',
+      { examId: 'exam-a', title: 'Police practice', examType: 'POLICE_BHARTI', priceTier: 'TIER_BASIC',
         examCreatedDate: Math.floor(Date.now() / 1000) - 86400, totalQuestions: 50, timeLimitMinutes: 45 },
       { examId: 'exam-b', title: 'Other category', examType: 'FREE' }
     ] }));
@@ -54,6 +54,30 @@ describe('ExamManagementComponent', () => {
     expect(root.querySelector('tbody a')?.getAttribute('href')).toContain('/edit-exam/exam-a');
   });
 
+  it('shows read-only price badges, preferring the stored tier over legacy amounts', () => {
+    const root: HTMLElement = fixture.nativeElement;
+    const exam = component.examData[0];
+    communicationService.getAllExams.and.returnValue(of({ items: [
+      exam,
+      { ...exam, examId: 'plus', priceTier: 'TIER_PLUS', priceInPaise: 2000 },
+      { ...exam, examId: 'pro', priceTier: 'TIER_PRO' },
+      { ...exam, examId: 'free', priceTier: 'FREE', priceInPaise: 1000 },
+      { ...exam, examId: 'legacy-paise', priceTier: null, priceInPaise: 1000 },
+      { ...exam, examId: 'legacy-rupees', priceTier: null, price: 10 },
+      { ...exam, examId: 'unpriced', priceTier: null }
+    ] }));
+    component.loadExams(component.selectedExamType);
+    fixture.detectChanges();
+
+    expect(root.querySelector('th.price-column')?.textContent).toBe('Price');
+    const prices = root.querySelectorAll('.exam-price strong');
+    expect(Array.from(prices, price => price.textContent?.trim())).toEqual([
+      'Basic (Rs. 10)', 'Plus (Rs. 20)', 'Pro (Rs. 30)', 'Free', 'Basic (Rs. 10)', 'Basic (Rs. 10)', 'Free'
+    ]);
+    expect(root.querySelectorAll('.exam-price strong.free').length).toBe(2);
+    expect(root.querySelector('.exam-price :is(input, select, button)')).toBeNull();
+  });
+
   it('keeps delete and draft actions behind confirmation', () => {
     const root: HTMLElement = fixture.nativeElement;
     root.querySelector<HTMLButtonElement>('tbody .delete')!.click();
@@ -69,7 +93,7 @@ describe('ExamManagementComponent', () => {
     expect(root.querySelector('ga-confirm-dialog')?.textContent).toContain('Discard Existing Draft?');
   });
 
-  it('keeps long exam titles and actions inside the available workspace', () => {
+  it('keeps long exam titles, prices and actions inside the available workspace', () => {
     const root: HTMLElement = fixture.nativeElement;
     const page = root.querySelector<HTMLElement>('.management-page')!;
     component.examData[0].title = 'पोलीस भरती ' + 'practice'.repeat(20);
@@ -78,6 +102,7 @@ describe('ExamManagementComponent', () => {
     const list = root.querySelector<HTMLElement>('ga-management-list')!;
     for (const width of [220, 290, 450, 680, 800, 1200]) {
       page.style.width = width + 'px';
+      expect(list.querySelector('.exam-price strong')!.getBoundingClientRect().width).toBeGreaterThan(0);
       expect(list.scrollWidth).withContext('Exam list width ' + width).toBeLessThanOrEqual(list.clientWidth + 1);
       expect(page.scrollWidth).withContext('Exam header width ' + width).toBeLessThanOrEqual(page.clientWidth + 1);
     }

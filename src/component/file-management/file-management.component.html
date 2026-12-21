@@ -36,9 +36,7 @@
               </div>
             </td>
             <td class="pdf-price">
-              <strong [class.free]="resolvePriceTier(pdf.priceTier, pdf.priceInPaise ?? 0) === 'FREE'">
-                {{ getPriceTierLabel(pdf.priceTier, pdf.priceInPaise ?? 0) }}
-              </strong>
+              <ga-price-badge [priceTier]="pdf.priceTier" [priceInPaise]="pdf.priceInPaise"></ga-price-badge>
             </td>
             <td class="date-cell"><ga-created-time [seconds]="pdf.createdDate"></ga-created-time></td>
             <td class="actions-cell">

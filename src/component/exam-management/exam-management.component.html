@@ -24,6 +24,7 @@
       <thead>
         <tr>
           <th scope="col">Exam title</th>
+          <th scope="col" class="price-column">Price</th>
           <th scope="col" class="date-column">Created</th>
           <th scope="col" class="actions-column">Actions</th>
         </tr>
@@ -48,6 +49,10 @@
                   }
                 </div>
               </div>
+            </td>
+            <td class="exam-price">
+              <ga-price-badge [priceTier]="exam.priceTier"
+                [priceInPaise]="exam.priceInPaise ?? (exam.price ?? 0) * 100"></ga-price-badge>
             </td>
             <td class="date-cell"><ga-created-time [seconds]="exam.examCreatedDate"></ga-created-time></td>
             <td class="actions-cell">

@@ -12,7 +12,7 @@ $maintenance-height: 48px;
   align-items: center;
   gap: 10px;
   padding: 0 20px;
-  z-index: 9999;
+  z-index: 100; // Keep the expanded navigation and its maintenance link above the bar.
   box-shadow: 0 -4px 16px rgba(220, 38, 38, 0.5), 0 -1px 4px rgba(0, 0, 0, 0.2);
 
   // Top edge highlight line with glow
