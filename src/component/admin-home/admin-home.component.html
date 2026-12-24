@@ -39,7 +39,7 @@
     <header>
       <div>
         <h3 id="sales-heading">Sales</h3>
-        <small>Google Play · INR · IST</small>
+        <small class="source"><i class="ph ph-google-play-logo" aria-hidden="true"></i>Google Play · INR · IST</small>
       </div>
       @if (report()) {
         <div class="filters">
@@ -49,48 +49,79 @@
                 (click)="salesType.set(type.key)">{{ type.label }}</button>
             }
           </div>
-          <select aria-label="Sales period (IST)" [value]="salesPeriod()" #period
-            (change)="salesPeriod.set(period.value)">
-            <option value="">All time</option>
-            @for (days of [30, 60, 90]; track days) {
-              <option [value]="days">Last {{ days }} days</option>
-            }
-          </select>
+          <div class="period">
+            <i class="ph ph-calendar-blank" aria-hidden="true"></i>
+            <select aria-label="Sales period (IST)" [value]="salesPeriod()" #period
+              (change)="salesPeriod.set(period.value)">
+              <option value="">All time</option>
+              @for (days of [30, 60, 90]; track days) {
+                <option [value]="days">Last {{ days }} days</option>
+              }
+            </select>
+            <i class="ph ph-caret-down" aria-hidden="true"></i>
+          </div>
         </div>
       }
     </header>
     @if (salesView(); as view) {
+      <dl class="summary" aria-live="polite" aria-atomic="true">
+        @for (metric of view.metrics; track metric.label) {
+          <div>
+            <dt><i class="ph" [class]="metric.icon" aria-hidden="true"></i>{{ metric.label }}</dt>
+            <dd>
+              <strong>{{ metric.value }}</strong>
+              @if (metric.detail) { <small>{{ metric.detail }}</small> }
+            </dd>
+          </div>
+        }
+      </dl>
       <table aria-label="Sales and revenue by price tier">
         <thead>
           <tr>
-            <th scope="col">Tier</th>
+            <th scope="col">Price tier</th>
+            <th scope="col">{{ view.allTime ? 'All-time sales share' : 'Sales share' }}</th>
             <th scope="col">{{ view.allTime ? 'All time' : 'Sales' }}</th>
-            <th scope="col">{{ view.allTime ? 'This month (IST)' : 'Revenue' }}</th>
+            <th scope="col">{{ view.allTime ? 'This month' : 'Revenue' }}</th>
           </tr>
         </thead>
         <tbody>
-          @for (row of view.rows; track row.label; let first = $first) {
-            <tr [class.summary]="first">
-              <th scope="row">{{ row.label }}</th>
-              @if (!view.allTime) {
-                <td><strong>{{ formatSales(row.count) }}</strong></td>
-                <td><strong>{{ formatRevenue(row.revenue) }}</strong></td>
-              } @else {
-                <td>
+          @for (row of view.rows; track row.tier) {
+            <tr [attr.data-tier]="row.tier">
+              <th scope="row">
+                {{ row.name }}
+                @if (row.price) { <span class="price">({{ row.price }})</span> }
+              </th>
+              <td>
+                <div class="share">
+                  <span class="track" aria-hidden="true"><span [style.width.%]="row.share ?? 0"></span></span>
+                  {{ row.shareLabel }}
+                </div>
+              </td>
+              <td>
+                <span class="column-label" aria-hidden="true">{{ view.allTime ? 'All time' : 'Sales' }}</span>
+                @if (view.allTime) {
                   <strong>{{ formatRevenue(row.revenue) }}</strong>
                   <small>{{ formatSales(row.count) }}</small>
-                </td>
-                <td>
+                } @else {
+                  <strong>{{ formatSales(row.count) }}</strong>
+                }
+              </td>
+              <td>
+                <span class="column-label" aria-hidden="true">{{ view.allTime ? 'This month' : 'Revenue' }}</span>
+                @if (view.allTime) {
                   <strong>{{ formatRevenue(row.monthRevenue) }}</strong>
                   <small>{{ formatSales(row.monthCount) }}</small>
-                </td>
-              }
+                } @else {
+                  <strong>{{ formatRevenue(row.revenue) }}</strong>
+                }
+              </td>
             </tr>
           }
         </tbody>
       </table>
       @if (view.unpriced) {
         <small class="price-note">
+          <i class="ph ph-info" aria-hidden="true"></i>
           Revenue excludes {{ formatSales(view.unpriced) }} without a recorded INR price.
           A dash means no INR price was recorded.
         </small>

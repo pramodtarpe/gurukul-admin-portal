@@ -49,21 +49,30 @@ export class AdminHomeComponent implements OnInit {
     const days = this.salesPeriod();
     const summary = (days ? report.rollingDays?.[days] : report.allTime)?.[type];
     if (!summary) return;
-    const current = report.months[report.currentMonth][type];
-    const rows = [{
-      label: 'Total', count: summary.totalSales, revenue: summary.totalRevenueInPaise,
-      monthCount: current.totalSales, monthRevenue: current.totalRevenueInPaise
-    }, ...summary.tiers.map(tier => {
-      const match = current.tiers.find(row => row.tier === tier.tier);
-      const name = this.tierLabels[tier.tier] ?? tier.tier;
+    const month = days ? null : report.months[report.currentMonth][type];
+    const revenue = this.formatRevenue(summary.totalRevenueInPaise);
+    const sales = this.formatSales(summary.totalSales);
+    const metrics = month ? [
+      { label: 'All-time revenue', icon: 'ph-wallet', value: revenue, detail: sales },
+      { label: 'Revenue this month', icon: 'ph-calendar-check',
+        value: this.formatRevenue(month.totalRevenueInPaise), detail: this.formatSales(month.totalSales) }
+    ] : [
+      { label: 'Total sales', icon: 'ph-shopping-bag', value: sales, detail: null },
+      { label: 'Total revenue', icon: 'ph-wallet', value: revenue, detail: null }
+    ];
+    const rows = summary.tiers.map(tier => {
+      const match = month?.tiers.find(row => row.tier === tier.tier);
       const price = PRICE_TIERS.find(option => option.value === tier.tier)?.priceInPaise;
+      const share = summary.totalSales ? 100 * tier.sales / summary.totalSales : null;
       return {
-        label: price == null ? name : `${name} (${this.formatRevenue(price)})`,
+        tier: tier.tier, name: this.tierLabels[tier.tier] ?? tier.tier,
+        price: price == null ? null : this.formatRevenue(price),
+        share, shareLabel: this.formatShare(share),
         count: tier.sales, revenue: tier.revenueInPaise,
         monthCount: match?.sales ?? 0, monthRevenue: match ? match.revenueInPaise : 0
       };
-    })];
-    return { rows, unpriced: summary.unpricedSales, allTime: !days };
+    });
+    return { metrics, rows, unpriced: summary.unpricedSales, allTime: !days };
   });
   loadingStats = false;
   loadingSales = false;
@@ -72,6 +81,8 @@ export class AdminHomeComponent implements OnInit {
     TIER_BASIC: 'Basic',
     TIER_PLUS: 'Plus',
     TIER_PRO: 'Pro',
+    TIER_ELITE: 'Elite',
+    TIER_ULTRA: 'Ultra',
     UNCLASSIFIED: 'Unclassified'
   };
 
@@ -110,6 +121,13 @@ export class AdminHomeComponent implements OnInit {
 
   formatSales(value: number): string {
     return value == null ? '—' : `${countFormat.format(value)} ${value === 1 ? 'sale' : 'sales'}`;
+  }
+
+  private formatShare(percent: number | null): string {
+    if (percent === null) return '—';
+    if (percent > 0 && percent < 1) return '<1%';
+    if (percent > 99 && percent < 100) return '>99%';
+    return `${Math.round(percent)}%`;
   }
 
   readonly formatRevenue = formatRevenue;

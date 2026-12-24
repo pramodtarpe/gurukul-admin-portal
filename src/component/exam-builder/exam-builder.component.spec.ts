@@ -39,26 +39,32 @@ describe('ExamBuilderComponent', () => {
     expect(component).toBeTruthy();
   });
 
-  it('defaults to Free and publishes a TIER_BASIC exam', () => {
-    const onSave = jasmine.createSpy('onSave');
-    component.save.subscribe(onSave);
-    spyOn(component, 'saveDraftToStorage').and.resolveTo();
-    component.examForm.patchValue({
-      title: 'Practice exam',
-      totalQuestions: 1,
-      timeLimitMinutes: 10,
-      examType: 'FOREST_BHARTI'
+  for (const [label, tier] of [
+    ['Basic (Rs. 10)', 'TIER_BASIC'],
+    ['Elite (Rs. 50)', 'TIER_ELITE'],
+    ['Ultra (Rs. 100)', 'TIER_ULTRA']
+  ] as const) {
+    it(`defaults to Free and publishes a ${tier} exam`, () => {
+      const onSave = jasmine.createSpy('onSave');
+      component.save.subscribe(onSave);
+      spyOn(component, 'saveDraftToStorage').and.resolveTo();
+      component.examForm.patchValue({
+        title: 'Practice exam',
+        totalQuestions: 1,
+        timeLimitMinutes: 10,
+        examType: 'FOREST_BHARTI'
+      });
+      fixture.detectChanges();
+
+      const priceSelect: HTMLSelectElement = fixture.nativeElement.querySelector('#exam-price-tier');
+      expect(priceSelect.selectedOptions[0].text).toBe('Free');
+      priceSelect.selectedIndex = Array.from(priceSelect.options).findIndex(option => option.text === label);
+      priceSelect.dispatchEvent(new Event('change'));
+      component.triggerSubmit();
+
+      expect(onSave).toHaveBeenCalledOnceWith(jasmine.objectContaining({ priceTier: tier }));
     });
-    fixture.detectChanges();
-
-    const priceSelect: HTMLSelectElement = fixture.nativeElement.querySelector('#exam-price-tier');
-    expect(priceSelect.selectedOptions[0].text).toBe('Free');
-    priceSelect.selectedIndex = 1;
-    priceSelect.dispatchEvent(new Event('change'));
-    component.triggerSubmit();
-
-    expect(onSave).toHaveBeenCalledOnceWith(jasmine.objectContaining({ priceTier: 'TIER_BASIC' }));
-  });
+  }
 
   it('shows an existing price as read-only and preserves it when saving other exam details', () => {
     component.mode = 'edit';

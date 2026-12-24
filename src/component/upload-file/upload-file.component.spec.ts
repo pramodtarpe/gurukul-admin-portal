@@ -33,22 +33,28 @@ describe('UploadFileComponent', () => {
     fixture.detectChanges();
   });
 
-  it('sends the selected TIER_BASIC tier when confirming the upload', async () => {
-    await fixture.whenStable();
-    const priceSelect: HTMLSelectElement = fixture.nativeElement.querySelector('#upload-price-tier');
-    expect(priceSelect.selectedOptions[0].text).toBe('Free');
-    priceSelect.selectedIndex = 1;
-    priceSelect.dispatchEvent(new Event('change'));
-    component.pdfTitle = 'Practice PDF';
-    component.selectedFile = new File(['%PDF-'], 'practice.pdf', { type: 'application/pdf' });
+  for (const [label, tier] of [
+    ['Basic (Rs. 10)', 'TIER_BASIC'],
+    ['Elite (Rs. 50)', 'TIER_ELITE'],
+    ['Ultra (Rs. 100)', 'TIER_ULTRA']
+  ] as const) {
+    it(`sends the selected ${tier} tier when confirming the upload`, async () => {
+      await fixture.whenStable();
+      const priceSelect: HTMLSelectElement = fixture.nativeElement.querySelector('#upload-price-tier');
+      expect(priceSelect.selectedOptions[0].text).toBe('Free');
+      priceSelect.selectedIndex = Array.from(priceSelect.options).findIndex(option => option.text === label);
+      priceSelect.dispatchEvent(new Event('change'));
+      component.pdfTitle = 'Practice PDF';
+      component.selectedFile = new File(['%PDF-'], 'practice.pdf', { type: 'application/pdf' });
 
-    component.onUpload();
+      component.onUpload();
 
-    expect(communication.confirmPdfUpload).toHaveBeenCalledOnceWith({
-      title: 'Practice PDF',
-      examType: 'FOREST_BHARTI',
-      fileKey: 'pdf-key',
-      priceTier: 'TIER_BASIC'
+      expect(communication.confirmPdfUpload).toHaveBeenCalledOnceWith({
+        title: 'Practice PDF',
+        examType: 'FOREST_BHARTI',
+        fileKey: 'pdf-key',
+        priceTier: tier
+      });
     });
-  });
+  }
 });

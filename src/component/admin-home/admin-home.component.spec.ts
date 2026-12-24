@@ -34,7 +34,9 @@ describe('AdminHomeComponent', () => {
     tiers: [
       { tier: 'TIER_BASIC', sales: 123457, revenueInPaise: 123457000 },
       { tier: 'TIER_PLUS', sales: 1, revenueInPaise: 2000 },
-      { tier: 'TIER_PRO', sales: 2, revenueInPaise: 6000 }
+      { tier: 'TIER_PRO', sales: 2, revenueInPaise: 6000 },
+      { tier: 'TIER_ELITE', sales: 0, revenueInPaise: 0 },
+      { tier: 'TIER_ULTRA', sales: 0, revenueInPaise: 0 }
     ]
   };
   const empty: SalesSummary = {
@@ -103,14 +105,37 @@ describe('AdminHomeComponent', () => {
   it('shows all-time and monthly sales and revenue in rupees, including tiers with no sales', () => {
     fixture.detectChanges();
     expect(root.querySelector('#sales-heading')?.textContent).toBe('Sales');
+    expect(Array.from(root.querySelectorAll('.summary dd'), cell =>
+      Array.from(cell.children, value => value.textContent))).toEqual([
+      ['₹12,34,650', '1,23,460 sales'], ['₹40', '3 sales']
+    ]);
     const rows = Array.from(root.querySelectorAll('.sales tbody tr'), row =>
       Array.from(row.querySelectorAll('th, strong, small'), cell => cell.textContent?.trim()));
     expect(rows).toEqual([
-      ['Total', '₹12,34,650', '1,23,460 sales', '₹40', '3 sales'],
       ['Basic (₹10)', '₹12,34,570', '1,23,457 sales', '₹20', '2 sales'],
       ['Plus (₹20)', '₹20', '1 sale', '₹20', '1 sale'],
-      ['Pro (₹30)', '₹60', '2 sales', '₹0', '0 sales']
+      ['Pro (₹30)', '₹60', '2 sales', '₹0', '0 sales'],
+      ['Elite (₹50)', '₹0', '0 sales', '₹0', '0 sales'],
+      ['Ultra (₹100)', '₹0', '0 sales', '₹0', '0 sales']
     ]);
+  });
+
+  it('shows tier shares by sale count for the selected period and type, including small and empty shares', () => {
+    fixture.detectChanges();
+    const shares = () => Array.from(root.querySelectorAll('.share'), cell => cell.textContent?.trim());
+    expect(shares()).toEqual(['>99%', '<1%', '<1%', '0%', '0%']);
+    const period = root.querySelector<HTMLSelectElement>('.filters select')!;
+    period.value = '30';
+    period.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+    expect(shares()).toEqual(['67%', '33%', '0%']);
+    const bar = root.querySelector<HTMLElement>('.share .track')!;
+    const fill = bar.firstElementChild!.getBoundingClientRect().width;
+    expect(fill / bar.getBoundingClientRect().width).toBeCloseTo(2 / 3, 2);
+    root.querySelectorAll<HTMLButtonElement>('.types button')[1].click();
+    fixture.detectChanges();
+    expect(shares()).toEqual(empty.tiers.map(() => '—'));
+    expect(bar.firstElementChild!.getBoundingClientRect().width).toBe(0);
   });
 
   it('filters by type and rolling IST period without additional requests', () => {
@@ -138,8 +163,8 @@ describe('AdminHomeComponent', () => {
     fixture.detectChanges();
     expect(types[2].getAttribute('aria-pressed')).toBe('true');
     expect(totals()).toEqual(['3 sales', '₹40']);
-    expect(root.querySelector('.sales tbody tr:nth-child(2) th')?.textContent).toBe('Basic (₹10)');
-    expect(root.querySelector('.sales tbody tr:nth-child(2)')?.textContent).toContain('2 sales');
+    expect(root.querySelector('.sales tbody tr:first-child th')?.textContent?.trim()).toBe('Basic (₹10)');
+    expect(root.querySelector('.sales tbody tr:first-child')?.textContent).toContain('2 sales');
     choosePeriod('60');
     expect(totals()).toEqual(['3 sales', '₹40']);
     types[0].click();
@@ -179,7 +204,7 @@ describe('AdminHomeComponent', () => {
     service.getSalesReport.and.returnValue(of({ ...report, allTime: { ...report.allTime, all: unpriced } }));
     fixture.detectChanges();
     const row = root.querySelector('.sales tbody tr:last-child');
-    expect(row?.querySelector('th')?.textContent).toBe('Unclassified');
+    expect(row?.querySelector('th')?.textContent?.trim()).toBe('Unclassified');
     expect(row?.querySelector('strong')?.textContent).toBe('—');
     expect(row?.querySelector('td:last-child strong')?.textContent).toBe('₹0');
     expect(root.querySelector('.price-note')?.textContent).toContain('excludes 1 sale without a recorded INR price');
@@ -220,7 +245,7 @@ describe('AdminHomeComponent', () => {
     fixture.detectChanges();
     expect(root.querySelector('.sales [role=alert]')).toBeNull();
     expect(root.querySelector('.sales .summary')?.textContent).toContain('0 sales');
-    expect(root.querySelectorAll('.sales tbody tr').length).toBe(4);
+    expect(root.querySelectorAll('.sales tbody tr').length).toBe(empty.tiers.length);
     expect(service.getDashboardStats).toHaveBeenCalledTimes(1);
   });
 
@@ -239,13 +264,20 @@ describe('AdminHomeComponent', () => {
     const images = Array.from(root.querySelectorAll<HTMLImageElement>('.totals img'));
     await Promise.all(images.map(image => image.decode()));
     const totals = root.querySelectorAll<HTMLElement>('ga-stat-tile');
-    for (const width of [220, 300, 480, 620, 745, 850, 1024, 1360, 1600]) {
+    for (const width of [220, 300, 400, 450, 480, 550, 620, 745, 850, 1024, 1360, 1600]) {
       root.style.width = width + 'px';
-      for (const element of [root, ...Array.from(root.querySelectorAll<HTMLElement>('.panel, th, td, a, .filters, .types button'))]) {
+      const elements = root.querySelectorAll<HTMLElement>(
+        '.panel, th, td, a, .filters, .types button, .period, .summary > div, .share'
+      );
+      for (const element of [root, ...Array.from(elements)]) {
         expect(element.scrollWidth).withContext(width + 'px: ' + element.className)
           .toBeLessThanOrEqual(element.clientWidth + 1);
       }
       expect(images.every(image => image.clientWidth > 0)).withContext(width + 'px artwork').toBeTrue();
+      const tier = root.querySelector<HTMLElement>('.sales tbody th')!;
+      const amount = root.querySelector<HTMLElement>('.sales tbody td:nth-child(3)')!;
+      if (width <= 400) expect(amount.offsetTop).toBeGreaterThan(tier.offsetTop);
+      if (width >= 745) expect(amount.offsetTop).toBe(tier.offsetTop);
       const singleRow = totals[0].offsetTop === totals[2].offsetTop;
       if (width <= 480) expect(singleRow).toBeFalse();
       if (width >= 850) expect(singleRow).toBeTrue();
